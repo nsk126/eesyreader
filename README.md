@@ -30,6 +30,7 @@ cites:  [ { from, to, influential, intents[], contexts[] } ]
 
 ## Known limits
 
+- By choice, the graph only follows what library papers cite, not the papers that cite them.
 - Only formal citations are captured, not papers named in passing without a citation.
 - Semantic Scholar's free API is rate-limited; the script retries with backoff for up to ~10 minutes.
 - Its references sometimes come from a different version of the paper than the arXiv PDF.
