@@ -6,7 +6,7 @@ const FIELDS = 'paperId,title,year,authors,externalIds,venue';
 const GRAPH = new URL('graph.json', import.meta.url);
 
 // Semantic Scholar id when it has one; otherwise fall back to the normalized title.
-export const keyOf = p => p.paperId ?? 'title:' + (p.title ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const keyOf = p => p.paperId ?? 'title:' + (p.title ?? '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 const node = p => ({
   title: p.title, year: p.year, venue: p.venue || null,
