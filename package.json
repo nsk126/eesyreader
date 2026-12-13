@@ -1,0 +1,24 @@
+{
+  "name": "eesyreader",
+  "description": "Personal paper library and citation graph",
+  "directories": {
+    "doc": "docs",
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nsk126/eesyreader.git"
+  },
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/nsk126/eesyreader/issues"
+  },
+  "homepage": "https://github.com/nsk126/eesyreader#readme",
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1"
+  },
+  "private": true
+}
