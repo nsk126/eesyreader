@@ -1,0 +1,100 @@
+use serde::Serialize;
+use std::collections::HashMap;
+use std::path::Path;
+
+#[derive(Serialize)]
+pub struct Paper {
+    pub file: String,
+    pub title: String,
+}
+
+/// Every PDF in `dir`, titled from graph.json (matched by arXiv id = file stem), sorted by title.
+pub fn list_papers_in(dir: &Path, graph: &Path) -> Vec<Paper> {
+    let titles = graph_titles(graph);
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut papers: Vec<Paper> = entries
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|f| is_safe_pdf_name(f))
+        .map(|file| {
+            let title = titles.get(file.trim_end_matches(".pdf")).cloned().unwrap_or_else(|| file.clone());
+            Paper { file, title }
+        })
+        .collect();
+    papers.sort_by_key(|p| p.title.to_lowercase());
+    papers
+}
+
+/// arXiv id -> title, from graph.json's papers map. Missing or unreadable graph gives no titles.
+fn graph_titles(graph: &Path) -> HashMap<String, String> {
+    let json: serde_json::Value = std::fs::read_to_string(graph)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    json["papers"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, p)| Some((p["arxiv"].as_str()?.to_string(), p["title"].as_str()?.to_string())))
+        .collect()
+}
+
+/// A bare `*.pdf` file name: nothing that could reach outside the papers folder.
+pub fn is_safe_pdf_name(name: &str) -> bool {
+    name.len() > 4 && name.ends_with(".pdf") && !name.contains(['/', '\\']) && !name.contains("..")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn library(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("eesyreader-test-{name}"));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("papers")).unwrap();
+        for f in ["a.pdf", "2507.13097.pdf", "notes.txt"] {
+            fs::write(dir.join("papers").join(f), b"x").unwrap();
+        }
+        fs::write(
+            dir.join("graph.json"),
+            r#"{"papers":{"s2id":{"title":"GraspGen: X","arxiv":"2507.13097"},"other":{"title":"Unrelated","arxiv":null}},"cites":[]}"#,
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn uses_graph_titles() {
+        let dir = library("titles");
+        let papers = list_papers_in(&dir.join("papers"), &dir.join("graph.json"));
+        let p = papers.iter().find(|p| p.file == "2507.13097.pdf").unwrap();
+        assert_eq!(p.title, "GraspGen: X");
+    }
+
+    #[test]
+    fn falls_back_to_file_name() {
+        let dir = library("fallback");
+        let papers = list_papers_in(&dir.join("papers"), &dir.join("graph.json"));
+        let files: Vec<&str> = papers.iter().map(|p| p.file.as_str()).collect();
+        assert_eq!(files, ["a.pdf", "2507.13097.pdf"]); // case-insensitive title sort: "a.pdf" < "graspgen: x"; notes.txt skipped
+        assert_eq!(papers[0].title, "a.pdf");
+    }
+
+    #[test]
+    fn missing_dir_is_empty() {
+        let dir = library("missing");
+        assert!(list_papers_in(&dir.join("nope"), &dir.join("graph.json")).is_empty());
+        let papers = list_papers_in(&dir.join("papers"), &dir.join("no-graph.json"));
+        assert!(papers.iter().all(|p| p.title == p.file));
+        assert_eq!(papers.len(), 2);
+    }
+
+    #[test]
+    fn rejects_unsafe_names() {
+        for bad in ["../graph.json", "a/b.pdf", "a\\b.pdf", "x.txt", "../x.pdf", ".pdf", ""] {
+            assert!(!is_safe_pdf_name(bad), "{bad} should be rejected");
+        }
+        assert!(is_safe_pdf_name("2507.13097.pdf"));
+    }
+}
