@@ -46,8 +46,9 @@ export function merge(graph, paper, refs) {
   graph.cites = graph.cites.filter(e => e.from !== from); // re-adding a paper replaces its edges
   for (const r of refs) {
     let to;
-    if (r.title || r.arxiv || r.doi) graph.papers[to = upsert(graph, r, false)].title ??= r.raw ?? to;
-    else if (r.raw) graph.papers[to = `raw:${from}#${r.id}`] = { ...Object.fromEntries(NODE_FIELDS.map(f => [f, r[f] ?? null])), title: r.raw, have: false };
+    if (find(graph, r) === from) continue; // it cites itself (e.g. its own preprint): no self-loop, and `from` keeps its key
+    if (r.arxiv || r.doi || normTitle(r.title)) graph.papers[to = upsert(graph, r, false)].title ??= r.raw ?? to;
+    else if (r.raw || r.title) graph.papers[to = `raw:${from}#${r.id}`] = { ...Object.fromEntries(NODE_FIELDS.map(f => [f, r[f] ?? null])), title: r.raw ?? r.title, have: false }; // no id and no latin title to match on
     else continue; // GROBID found nothing usable
     const edge = graph.cites.find(e => e.from === from && e.to === to);
     if (edge) edge.contexts = [...new Set([...edge.contexts, ...r.contexts])];
@@ -65,6 +66,8 @@ export async function importPdf(src, dir = PAPERS) {
   if (!existing) await writeFile(join(dir, name), bytes);
   return name;
 }
+
+export const readGraph = async (url = GRAPH) => JSON.parse(await readFile(url, 'utf8').catch(e => { if (e.code === 'ENOENT') return '{"papers":{},"cites":[]}'; throw e; })); // only a missing file means a new graph
 
 async function grobid(file) {
   const form = new FormData();
@@ -108,7 +111,7 @@ if (import.meta.main) {
     console.error(`GROBID isn't running at ${GROBID}. Start Docker Desktop, then run:\n  docker run --rm -p 8070:8070 grobid/grobid:0.9.1-crf`);
     process.exit(1);
   }
-  const graph = JSON.parse(await readFile(GRAPH, 'utf8').catch(() => '{"papers":{},"cites":[]}'));
+  const graph = await readGraph();
   for (const arg of args) {
     try { await add(arg, graph); } catch (e) { console.error(`Skipped ${arg}: ${e.message}`); process.exitCode = 1; continue; }
     await writeFile(GRAPH, JSON.stringify(graph, null, 1));

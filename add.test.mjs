@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { merge, importPdf } from './add.mjs';
+import { merge, importPdf, readGraph } from './add.mjs';
 
 // Shapes as parseTei (tei.mjs) and the CLI produce them.
 const ref = (id, o) => ({ id, title: null, authors: [], year: null, venue: null, arxiv: null, doi: null, raw: null, contexts: [], ...o });
@@ -82,4 +82,25 @@ test('titles_match_across_lost_line_break_hyphens', () => {
 test('untitled_ref_with_arxiv_id_is_titled_by_its_raw_citation', () => {
   const g = merge(empty(), paper({ arxiv: '1111.11111' }), [ref('b7', { arxiv: '2303.04137', raw: 'C. Chi. Diffusion policy. arXiv 2303.04137' })]);
   assert.equal(g.papers['arxiv:2303.04137'].title, 'C. Chi. Diffusion policy. arXiv 2303.04137');
+});
+
+test('non_latin_titles_without_ids_stay_separate', () => {
+  const g = merge(empty(), paper({ arxiv: '1111.11111' }), [ref('b0', { title: '机器人抓取', raw: 'A. 机器人抓取' }), ref('b1', { title: 'Глубокое обучение', raw: 'B. Глубокое обучение' })]);
+  assert.equal(g.cites.length, 2);
+  assert.equal(Object.keys(g.papers).length, 3);
+  assert.equal(g.papers['title:'], undefined);
+});
+
+test('self_citation_does_not_strand_edges', () => {
+  const g = merge(empty(), paper({ title: 'My Local Paper' }), [
+    ref('b0', { title: 'My local paper', arxiv: '2401.00001' }),
+    ref('b1', { title: 'Other' }),
+  ]);
+  for (const e of g.cites) assert.ok(g.papers[e.from] && g.papers[e.to], `edge ${e.from} -> ${e.to} points at a missing node`);
+});
+
+test('read_graph_only_defaults_when_missing', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eesy-'));
+  assert.deepEqual(await readGraph(join(dir, 'graph.json')), { papers: {}, cites: [] });
+  await assert.rejects(readGraph(dir)); // unreadable (a folder here; a locked file in real life) must not become an empty graph
 });
