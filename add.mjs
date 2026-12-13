@@ -5,24 +5,48 @@ const API = 'https://api.semanticscholar.org/graph/v1/paper/';
 const FIELDS = 'paperId,title,year,authors,externalIds,venue';
 const GRAPH = new URL('graph.json', import.meta.url);
 
-// Semantic Scholar id when it has one; otherwise fall back to the normalized title.
-export const keyOf = p => p.paperId ?? 'title:' + (p.title ?? '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const normTitle = t => (t ?? '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const keyOf = p => p.arxiv ? `arxiv:${p.arxiv}` : p.doi ? `doi:${p.doi}` : `title:${normTitle(p.title)}`;
+const NODE_FIELDS = ['title', 'year', 'venue', 'authors', 'arxiv', 'doi'];
 
-const node = p => ({
-  title: p.title, year: p.year, venue: p.venue || null,
-  authors: (p.authors ?? []).map(a => a.name),
-  arxiv: p.externalIds?.ArXiv ?? null, doi: p.externalIds?.DOI ?? null,
-});
+// Existing node for this paper: same arXiv id, else same DOI, else same title (unless their arXiv ids differ).
+// shortcut: first match wins; a ref matching two different nodes (one by id, one by title) leaves both, fine at this size.
+function find(graph, p) {
+  const nodes = Object.entries(graph.papers).filter(([k]) => !k.startsWith('raw:'));
+  const t = normTitle(p.title);
+  return (p.arxiv && nodes.find(([, n]) => n.arxiv === p.arxiv)
+    || p.doi && nodes.find(([, n]) => n.doi === p.doi)
+    || t && nodes.find(([, n]) => normTitle(n.title) === t && !(p.arxiv && n.arxiv && p.arxiv !== n.arxiv)))?.[0];
+}
 
+// Put p into the graph, merged with its existing node, under its best key; returns that key.
+// `own` = the paper's own PDF header, which outranks what a citation of it says.
+function upsert(graph, p, own) {
+  const old = find(graph, p), was = graph.papers[old] ?? {};
+  const [first, second] = own ? [p, was] : [was, p];
+  const node = Object.fromEntries(NODE_FIELDS.map(f => [f, first[f] ?? second[f] ?? null]));
+  node.have = own || !!was.have;
+  const key = keyOf(node);
+  if (old && old !== key) { // it gained a better key: move the node and its edges
+    delete graph.papers[old];
+    for (const e of graph.cites) { if (e.from === old) e.from = key; if (e.to === old) e.to = key; }
+  }
+  graph.papers[key] = node;
+  return key;
+}
+
+/** paper = {title, authors, year, arxiv, doi}; refs = parseTei(...).refs */
 export function merge(graph, paper, refs) {
-  const from = keyOf(paper);
-  graph.papers[from] = { ...graph.papers[from], ...node(paper), have: true };
+  const from = upsert(graph, paper, true);
   graph.cites = graph.cites.filter(e => e.from !== from); // re-adding a paper replaces its edges
   for (const r of refs) {
-    const to = keyOf(r.citedPaper);
-    if (to === 'title:') continue; // reference Semantic Scholar couldn't parse at all
-    graph.papers[to] ??= { ...node(r.citedPaper), have: false };
-    graph.cites.push({ from, to, influential: r.isInfluential, intents: r.intents, contexts: r.contexts });
+    let to;
+    if (r.title || r.arxiv || r.doi) to = upsert(graph, r, false);
+    else if (r.raw) graph.papers[to = `raw:${from}#${r.id}`] = { ...Object.fromEntries(NODE_FIELDS.map(f => [f, r[f] ?? null])), title: r.raw, have: false };
+    else continue; // GROBID found nothing usable
+    const edge = graph.cites.find(e => e.from === from && e.to === to);
+    if (edge) edge.contexts = [...new Set([...edge.contexts, ...r.contexts])];
+    else graph.cites.push({ from, to, contexts: r.contexts });
   }
   return graph;
 }
