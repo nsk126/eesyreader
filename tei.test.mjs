@@ -29,3 +29,11 @@ test('arXiv ids are bare, versionless ids', () => {
   assert.ok(ids.length >= 11);
   for (const id of ids) assert.match(id, /^\d{4}\.\d{4,5}$/);
 });
+
+test('reads an arXiv id broken across a line in the raw citation', () => {
+  const one = parseTei(`<TEI><teiHeader><fileDesc><titleStmt><title>T</title></titleStmt></fileDesc></teiHeader><text><back><listBibl>
+    <biblStruct xml:id="b12"><monogr><imprint/></monogr>
+      <note type="raw_reference">C. Chi et al. Diffusion policy, 2024. URL https://arxiv.org/abs/2303. 04137.</note></biblStruct>
+  </listBibl></back></text></TEI>`);
+  assert.equal(one.refs[0].arxiv, '2303.04137');
+});

@@ -68,7 +68,7 @@ a { color: inherit; }
 const P = GRAPH.papers;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const short = id => P[id].title.split(':')[0].slice(0, 32);
-const url = (id, p) => p.arxiv ? `https://arxiv.org/abs/${p.arxiv}` : id.startsWith('title:') ? null : `https://www.semanticscholar.org/paper/${id}`;
+const url = (id, p) => p.arxiv ? `https://arxiv.org/abs/${p.arxiv}` : p.doi ? `https://doi.org/${p.doi}` : null;
 
 const citedBy = {};
 for (const e of GRAPH.cites) (citedBy[e.to] ??= []).push(e);

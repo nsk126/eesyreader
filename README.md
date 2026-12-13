@@ -1,44 +1,58 @@
-# reading-graph
+# eesyreader
 
-A paper library plus a citation graph of the papers in it and everything they cite.
+A paper library plus a citation graph of the papers in it and everything they cite. References are read from the
+PDFs themselves, on this machine. `app/` is the desktop reader (Tauri).
 
-## Add a paper
+## Setup
+
+Needs Node 24+ and Docker Desktop. Install the one dependency, then start GROBID (the PDF parser) whenever you add papers:
+
+```
+npm install
+docker run --rm -p 8070:8070 grobid/grobid:0.9.1-crf
+```
+
+## Add papers
 
 ```
 node add.mjs 2507.13097                          # arXiv id
 node add.mjs https://arxiv.org/abs/2507.13097    # or arXiv URL
-node add.mjs <Semantic Scholar paperId>          # for non-arXiv papers
+node add.mjs "C:\path\to\some paper.pdf"         # or a local PDF
+node add.mjs 2507.13097 2511.07820               # several at once
 ```
 
-This fetches the paper and its reference list from Semantic Scholar, saves the arXiv PDF to `papers/<arxiv id>.pdf`,
-and merges everything into `graph.json`. Re-adding a paper refreshes it. Needs Node 24+, no dependencies.
-
-For a PDF that isn't on arXiv: look it up on Semantic Scholar by title and add it by `paperId`. If Semantic Scholar
-has no references for it, the script warns and the references need extracting from the PDF by hand.
+An arXiv paper's PDF is downloaded to `papers/<arxiv id>.pdf` (unless it's already there); a local PDF is copied into
+`papers/` under its own name, and never overwrites a different file of the same name. GROBID then reads the PDF's
+title, authors, reference list and the sentences that cite each reference, and everything is merged into
+`graph.json`. Re-adding a paper refreshes it. GROBID's online lookups are off, so nothing leaves the machine; arXiv
+is only contacted to download PDFs.
 
 ## See the graph
 
 Open `graph.html` in a browser (it loads d3 from a CDN, so it needs internet). Blue = in the library, orange = cited by
-2+ library papers, gray = cited by one. Hover for details and the citing sentences; click to open the paper.
-`add.mjs` rewrites `graph.js` (the same data as `graph.json`, as a script the page can load from disk).
+2+ library papers, gray = cited by one. Hover for details and the citing sentences; click to open the paper on arXiv
+or by its DOI. `add.mjs` rewrites `graph.js` (the same data as `graph.json`, as a script the page can load from disk).
 
 ## graph.json
 
 ```
 papers: { <key>: { title, year, venue, authors[], arxiv, doi, have } }
-cites:  [ { from, to, influential, intents[], contexts[] } ]
+cites:  [ { from, to, contexts[] } ]
 ```
 
-- `key` is the Semantic Scholar `paperId`, or `title:<normalized title>` when Semantic Scholar couldn't match a reference.
-  The same paper cited by two papers is one node.
+- `key` is `arxiv:<id>`, else `doi:<doi>`, else `title:<normalized title>`. A reference GROBID couldn't read a title or
+  id from is kept as `raw:<citing paper>#<ref>`, titled with the raw citation text.
+- References are matched by arXiv id, then DOI, then normalized title, so the same paper cited by two papers is one node.
 - `have: true` means it's in the library (we added it); `false` means it's only known because something cites it.
-- `contexts` are the sentences where `from` cites `to`; `influential` is Semantic Scholar's flag for a key reference.
+- `contexts` are the sentences where `from` cites `to`.
 
 ## Known limits
 
 - By choice, the graph only follows what library papers cite, not the papers that cite them.
 - Only formal citations are captured, not papers named in passing without a citation.
-- Semantic Scholar's free API is rate-limited; the script retries with backoff for up to ~10 minutes.
-- Its references sometimes come from a different version of the paper than the arXiv PDF.
+- Matching is exact after normalizing titles; the same paper cited with a differently worded or garbled title (and no
+  arXiv id or DOI) shows up as two nodes. `raw:` nodes never match anything.
+- Some titles come out as GROBID read them: odd capitals or spacing, or the whole raw citation when it found no title.
+- A paper's year is taken from its arXiv id; local PDFs use the date GROBID finds, if any.
 
-`node --test` runs the merge check.
+`npm test` runs the parser and merge checks.

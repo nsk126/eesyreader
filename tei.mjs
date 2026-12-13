@@ -14,7 +14,7 @@ const names = authors => arr(authors).map(a => {
 }).filter(Boolean);
 const year = date => { const m = String(arr(date)[0]?.when ?? text(arr(date)[0])).match(/\d{4}/); return m ? +m[0] : null; };
 const idno = (b, type) => text([...arr(b.idno), ...arr(b.analytic?.idno), ...arr(b.monogr?.idno)].find(i => i.type === type)) || null;
-const arxivId = s => s?.match(/\d{4}\.\d{4,5}/)?.[0] ?? null; // versionless new-style id
+const arxivId = s => s?.match(/\d{4}\.\s?\d{4,5}/)?.[0].replace(/\s/, "") ?? null; // versionless new-style id; PDFs sometimes break it after the dot
 
 /** @returns {{title, authors, year, doi, refs}} with each ref {id, title, authors, year, venue, arxiv, doi, raw, contexts} */
 export function parseTei(tei) {
@@ -43,7 +43,7 @@ export function parseTei(tei) {
       authors: names(b.analytic?.author ?? b.monogr?.author),
       year: year(b.monogr?.imprint?.date),
       venue,
-      arxiv: arxivId(idno(b, 'arXiv')) ?? arxivId(raw?.match(/arxiv[^0-9]{0,12}\d{4}\.\d{4,5}/i)?.[0]),
+      arxiv: arxivId(idno(b, 'arXiv')) ?? arxivId(raw?.match(/arxiv[^0-9]{0,12}\d{4}\.\s?\d{4,5}/i)?.[0]),
       doi: idno(b, 'DOI')?.toLowerCase() ?? null,
       raw,
       contexts: contexts.get(b['xml:id']) ?? [],

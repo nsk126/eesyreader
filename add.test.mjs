@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { merge } from './add.mjs';
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { merge, importPdf } from './add.mjs';
 
 // Shapes as parseTei (tei.mjs) and the CLI produce them.
 const ref = (id, o) => ({ id, title: null, authors: [], year: null, venue: null, arxiv: null, doi: null, raw: null, contexts: [], ...o });
@@ -56,4 +59,27 @@ test('normalizes_ligatures', () => {
 test('duplicate_refs_in_one_paper_make_one_edge', () => {
   const g = merge(empty(), paper({ arxiv: '1111.11111' }), [ref('b0', { title: 'Foo', contexts: ['x'] }), ref('b9', { title: 'Foo', contexts: ['y'] })]);
   assert.deepEqual(g.cites, [{ from: 'arxiv:1111.11111', to: 'title:foo', contexts: ['x', 'y'] }]);
+});
+
+test('refuses_to_overwrite', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eesy-')), papers = join(dir, 'papers');
+  const src = join(dir, 'My Paper.pdf');
+  writeFileSync(src, '%PDF one');
+  assert.equal(await importPdf(src, papers), 'My Paper.pdf');
+  assert.equal(readFileSync(join(papers, 'My Paper.pdf'), 'utf8'), '%PDF one');
+  assert.equal(await importPdf(src, papers), 'My Paper.pdf', 'same file again is fine');
+  writeFileSync(src, '%PDF two');
+  await assert.rejects(importPdf(src, papers), /already/);
+  assert.equal(readFileSync(join(papers, 'My Paper.pdf'), 'utf8'), '%PDF one');
+});
+
+test('titles_match_across_lost_line_break_hyphens', () => {
+  const g = merge(empty(), paper({ arxiv: '1111.11111' }), [ref('b0', { title: 'Rt-2: Vision-language-action models' })]);
+  merge(g, paper({ arxiv: '2222.22222' }), [ref('b5', { title: 'Rt-2: Vision-languageaction models' })]);
+  assert.equal(Object.keys(g.papers).filter(k => k.startsWith('title:')).length, 1);
+});
+
+test('untitled_ref_with_arxiv_id_is_titled_by_its_raw_citation', () => {
+  const g = merge(empty(), paper({ arxiv: '1111.11111' }), [ref('b7', { arxiv: '2303.04137', raw: 'C. Chi. Diffusion policy. arXiv 2303.04137' })]);
+  assert.equal(g.papers['arxiv:2303.04137'].title, 'C. Chi. Diffusion policy. arXiv 2303.04137');
 });
