@@ -36,13 +36,14 @@ async function showPapers() {
 
 async function open(file: string) {
   const id = ++renderId;
+  task?.destroy(); // drop the old paper now, so a resize mid-load or after a failure can't bring it back
+  doc = task = null;
   reader.replaceChildren(message("Opening…"));
   try {
     const bytes = await invoke<ArrayBuffer>("read_paper", { file });
     const loading = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: pdfjs.VerbosityLevel.ERRORS });
     const loaded = await loading.promise;
     if (id !== renderId) return void loading.destroy();
-    task?.destroy(); // pdf.js 6 frees a document through the task that loaded it
     [doc, task, openFile] = [loaded, loading, file];
     reader.scrollTop = 0;
     await render(id);

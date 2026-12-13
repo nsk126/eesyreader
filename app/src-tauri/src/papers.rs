@@ -38,9 +38,9 @@ fn graph_titles(graph: &Path) -> HashMap<String, String> {
         .collect()
 }
 
-/// A bare `*.pdf` file name: nothing that could reach outside the papers folder.
+/// A bare `*.pdf` file name: nothing that could reach outside the papers folder (`:` blocks Windows `C:x.pdf`).
 pub fn is_safe_pdf_name(name: &str) -> bool {
-    name.len() > 4 && name.ends_with(".pdf") && !name.contains(['/', '\\']) && !name.contains("..")
+    name.len() > 4 && name.ends_with(".pdf") && !name.contains(['/', '\\', ':']) && !name.contains("..")
 }
 
 #[cfg(test)]
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn rejects_unsafe_names() {
-        for bad in ["../graph.json", "a/b.pdf", "a\\b.pdf", "x.txt", "../x.pdf", ".pdf", ""] {
+        for bad in ["../graph.json", "a/b.pdf", "a\\b.pdf", "x.txt", "../x.pdf", ".pdf", "", "C:foo.pdf"] {
             assert!(!is_safe_pdf_name(bad), "{bad} should be rejected");
         }
         assert!(is_safe_pdf_name("2507.13097.pdf"));
