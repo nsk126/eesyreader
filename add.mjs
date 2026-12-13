@@ -31,7 +31,9 @@ async function get(url) {
   for (let wait = 2000; ; wait *= 1.5) {
     const res = await fetch(url);
     if (res.ok) return res;
-    if (res.status !== 429 || wait > 60000) throw new Error(`${res.status} on ${url}`);
+    if (res.status !== 429 || wait > 300000) throw new Error(`${res.status} on ${url}`);
+    // shortcut: unauthenticated shared rate limit; get a free Semantic Scholar API key if this gets slow.
+    console.warn(`rate-limited, retrying in ${Math.round(wait / 1000)}s`);
     await new Promise(r => setTimeout(r, wait));
   }
 }
