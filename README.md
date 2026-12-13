@@ -16,6 +16,12 @@ and merges everything into `graph.json`. Re-adding a paper refreshes it. Needs N
 For a PDF that isn't on arXiv: look it up on Semantic Scholar by title and add it by `paperId`. If Semantic Scholar
 has no references for it, the script warns and the references need extracting from the PDF by hand.
 
+## See the graph
+
+Open `graph.html` in a browser (it loads d3 from a CDN, so it needs internet). Blue = in the library, orange = cited by
+2+ library papers, gray = cited by one. Hover for details and the citing sentences; click to open the paper.
+`add.mjs` rewrites `graph.js` (the same data as `graph.json`, as a script the page can load from disk).
+
 ## graph.json
 
 ```

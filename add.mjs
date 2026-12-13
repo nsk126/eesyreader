@@ -58,6 +58,8 @@ if (import.meta.main) {
   const graph = JSON.parse(await readFile(GRAPH, 'utf8').catch(() => '{"papers":{},"cites":[]}'));
   merge(graph, paper, refs);
   await writeFile(GRAPH, JSON.stringify(graph, null, 1));
+  // graph.html loads this as a script, because browsers block fetch() of local files.
+  await writeFile(new URL('graph.js', import.meta.url), `const GRAPH = ${JSON.stringify(graph)};\n`);
   const papers = Object.values(graph.papers);
   console.log(`Added "${paper.title}" with ${refs.length} references. Graph: ${papers.length} papers (${papers.filter(p => p.have).length} in library), ${graph.cites.length} citations.`);
 }
