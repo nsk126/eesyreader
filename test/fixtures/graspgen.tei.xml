@@ -1,0 +1,2499 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xml:space="preserve" xmlns="http://www.tei-c.org/ns/1.0" 
+xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+xsi:schemaLocation="http://www.tei-c.org/ns/1.0 https://raw.githubusercontent.com/kermitt2/grobid/master/grobid-home/schemas/xsd/Grobid.xsd"
+ xmlns:xlink="http://www.w3.org/1999/xlink">
+	<teiHeader xml:lang="en">
+		<fileDesc>
+			<titleStmt>
+				<title level="a" type="main">GraspGen: A Diffusion-based Framework for 6-DOF Grasping with On-Generator Training</title>
+			</titleStmt>
+			<publicationStmt>
+				<publisher/>
+				<availability status="unknown"><licence/></availability>
+			</publicationStmt>
+			<sourceDesc>
+				<biblStruct status="extracted">
+					<analytic>
+						<author>
+							<persName><forename type="first">Adithyavairavan</forename><surname>Murali</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<persName><forename type="first">Balakumar</forename><surname>Sundaralingam</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<persName><forename type="first">Yu-Wei</forename><surname>Chao</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<persName><forename type="first">Wentao</forename><surname>Yuan</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<persName><forename type="first">Jun</forename><surname>Yamada</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<persName><forename type="first">Mark</forename><surname>Carlson</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<persName><forename type="first">Fabio</forename><surname>Ramos</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<persName><forename type="first">Stan</forename><surname>Birchfield</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<persName><forename type="first">Clemens</forename><surname>Eppner</surname></persName>
+							<affiliation key="aff0">
+								<orgName type="institution">NVIDIA</orgName>
+							</affiliation>
+						</author>
+						<title level="a" type="main">GraspGen: A Diffusion-based Framework for 6-DOF Grasping with On-Generator Training</title>
+					</analytic>
+					<monogr>
+						<imprint>
+							<date/>
+						</imprint>
+					</monogr>
+					<idno type="MD5">F77E44373EDB48383BCFA4D3632A568A</idno>
+				</biblStruct>
+			</sourceDesc>
+		</fileDesc>
+		<encodingDesc>
+			<appInfo>
+				<application version="0.9.1" ident="GROBID" when="2026-12-13T12:00+0000">
+					<desc>GROBID - A machine learning software for extracting information from scholarly documents</desc>
+					<label type="revision">0.9.1</label>
+					<label type="parameters">startPage=-1, endPage=-1, consolidateCitations=0, consolidateHeader=0, consolidateFunders=0, includeRawAffiliations=false, includeRawCitations=true, includeRawCopyrights=false, generateTeiIds=false, generateTeiCoordinates=[], flavor=null, debugLabelingCollector=disabled</label>
+					<ref target="https://github.com/kermitt2/grobid"/>
+				</application>
+			</appInfo>
+		</encodingDesc>
+		<profileDesc>
+			<abstract>
+<div xmlns="http://www.tei-c.org/ns/1.0"><p><s>Grasping is a fundamental robot skill, yet despite significant research advancements, learning-based 6-DOF grasping approaches are still not turnkey and struggle to generalize across different embodiments and in-the-wild settings.</s><s>We build upon the recent success on modeling the object-centric grasp generation process as an iterative diffusion process.</s><s>Our proposed framework, GraspGen, consists of a Diffusion-Transformer architecture that enhances grasp generation, paired with an efficient discriminator to score and filter sampled grasps.</s><s>We introduce a novel and performant on-generator training recipe for the discriminator.</s><s>To scale GraspGen to both objects and grippers, we release a new simulated dataset consisting of over 53 million grasps.</s><s>We demonstrate that GraspGen outperforms prior methods in simulations with singulated objects across different grippers, achieves state-of-the-art performance on the FetchBench grasping benchmark, and performs well on a real robot with noisy visual observations.</s></p></div>
+			</abstract>
+		</profileDesc>
+	</teiHeader>
+	<text xml:lang="en">
+		<body>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="1.">Introduction</head><p><s>Franka Panda (Object-centric) V a c u u m G r ip p e r ( O b je c tc e n t r ic ) R o b o t iq 1 4 0 F ( O b je c t -c e n t r ic ) FetchBench (Clutter) R e a l R o b o t ( S in g le O b je c t s ) R e a l R o b o t ( C lu t t e r ) GraspGen M2T2 DexDiffuser</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head>Contact-GraspNet SE3-Diff AnyGrasp</head><p><s>Robot grasping has seen significant advances in recent years: including data generation <ref type="bibr" target="#b12">(Eppner et al., 2021)</ref>, generalization across embodiments <ref type="bibr" target="#b69">(Xu et al., 2021)</ref>, integration with touch sensing <ref type="bibr" target="#b1">(Calandra et al., 2018;</ref><ref type="bibr">Murali et al., 2018)</ref>, operating in complex cluttered environments <ref type="bibr" target="#b44">(Murali et al., 2020b)</ref>, language prompting <ref type="bibr" target="#b43">(Murali et al., 2020a;</ref><ref type="bibr" target="#b57">Tang et al., 2023)</ref>, and real-world RL algorithms <ref type="bibr" target="#b26">(Kalashnikov et al., 2018)</ref>.</s></p><p><s>However, recent results show that critical gaps still exist in the development of a general-purpose grasping system.</s><s>In the FetchBench <ref type="bibr" target="#b20">(Han et al., 2024)</ref> benchmark, state-of-the-art (SOTA) grasping systems achieve sub-20% accuracies.</s><s>Similarly, the OK-Robot effort <ref type="bibr" target="#b32">(Liu et al., 2024)</ref>, which introduced a knowledge-based system for mobile manipulation in-the-wild, reported a notable error rate of 8% (30 errors out of 375 trials) due to grasp model failures alone.</s><s>These grasping models perform at approximately 60% accuracy in their evaluations.</s><s>The evaluation of Robo-ABC <ref type="bibr" target="#b25">(Ju et al., 2025)</ref> (which uses a SOTA grasp method) as a baseline in RAM <ref type="bibr" target="#b28">(Kuang et al., 2024)</ref> shows sub-50% success rates.</s><s>This highlights the need for further advancements in grasping frameworks to ensure their reliability as subroutines in higher-level reasoning systems <ref type="bibr" target="#b8">(Dalal et al., 2024;</ref><ref type="bibr" target="#b11">Deshpande et al., 2025;</ref><ref type="bibr" target="#b23">Huang et al., 2024b;</ref><ref type="bibr" target="#b32">Liu et al., 2024)</ref>.</s></p><p><s>Furthermore, grasping systems are not yet turnkey, and making them more flexible remains an open systems research challenge.</s><s>For instance, classical model-based approaches to grasp generation required precise object pose information <ref type="bibr" target="#b10">(Deng et al., 2020)</ref> which does not generalize for the unknown object setting.</s><s>Other methods necessitate multi-view scans for a single object <ref type="bibr" target="#b34">(Lum et al., 2024)</ref>, making them impractical for cluttered environments.</s><s>Contact point-based architectures <ref type="bibr" target="#b56">(Sundermeyer et al., 2021;</ref><ref type="bibr" target="#b70">Yuan et al., 2023)</ref>, often struggle to generalize to different gripper morphologies, limiting their applicability to hardware beyond symmetric parallel-jaw grippers.</s><s>We also demonstrate that they have comparatively worse scoring of predicted grasps.</s></p><p><s>Although some methods have been proposed to generate grasps in cluttered environments with multiple objects <ref type="bibr" target="#b14">(Fang et al., 2023;</ref><ref type="bibr" target="#b56">Sundermeyer et al., 2021;</ref><ref type="bibr" target="#b70">Yuan et al., 2023)</ref>, they typically require simulating entire scenes or manual data collection in the real world.</s><s>This approach is challenging to scale to larger scenes beyond tabletops and raises questions about how to synthetically generate cluttered scenes that accurately represent real-world distributions at test time.</s><s>These methods yet still rely on instance segmentation for target-driven grasping.</s><s>However, recent advances in instance segmentation using foundation models like SAM2 <ref type="bibr" target="#b49">(Ravi et al., 2024)</ref> mitigate the need for world-centric models.</s><s>This shift allows us to revisit and emphasize object-centric models, simplifying grasp generation during both training and inference.</s></p><p><s>In this work, we propose a new framework GraspGen that achieves superior grasping performance compared to prior approaches.</s><s>Our model is based on a combination of a diffusion-based generator and an efficient discriminator.</s><s>Our technical novelty is two-fold.</s><s>First, we show that GraspGen is a flexible system for scaling grasp generation across diverse settings, including: embodiments (compatibility with 3 distinct gripper types), observability (robustness to partial vs. complete point clouds), complexity (single-object vs. cluttered scenes), and sim vs. real.</s><s>Second, we propose a novel training recipe (Algorithm 1).</s><s>A highlight of this recipe is that the grasp discriminator is supervised with our On-Generator Dataset.</s><s>No prior work using 6-DOF grasp discriminators <ref type="bibr" target="#b30">(Liang et al., 2019;</ref><ref type="bibr" target="#b40">Mousavian et al., 2019;</ref><ref type="bibr" target="#b64">Weng et al., 2024)</ref> have shown this and we demonstrate that On-Generator Training substantially improves the performance over a standard grasp discriminator trained with only offline data.</s><s>Compared to prior work, our discriminator is aware of the mistakes made by the diffusion model and assigns a lower corresponding score for potentially false positive grasps.</s><s>We show how different design choices, from our training recipe to architectural changes, improve on earlier works.</s></p><p><s>Apart from grasp accuracy GraspGen enhances inference time and memory usage.</s><s>We additionally provide a dataset consisting of 53 Million grasps, to support future research on these topics within the community.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="2.">Related Work 6-DOF Grasping.</head><p><s>Planning robot grasps is usually formulated as a 6-DOF grasp pose detection problem <ref type="bibr" target="#b45">(Newbury et al., 2022)</ref>, with components for both grasp sampling (GS) and grasp analysis (GA).</s><s>Recently, generative models such as autoregressive models <ref type="bibr" target="#b59">(Tobin et al., 2018)</ref>, Variational Autoencoder (VAE) <ref type="bibr" target="#b40">(Mousavian et al., 2019)</ref> and diffusion models <ref type="bibr" target="#b34">(Lum et al., 2024;</ref><ref type="bibr" target="#b61">Urain et al., 2023;</ref><ref type="bibr" target="#b67">Wu et al., 2023)</ref> have been proposed for GS.</s><s>GA is typically done with a discriminator model to score and rank the sampled grasps <ref type="bibr" target="#b40">(Mousavian et al., 2019;</ref><ref type="bibr" target="#b44">Murali et al., 2020b;</ref><ref type="bibr" target="#b52">Song et al., 2024;</ref><ref type="bibr" target="#b64">Weng et al., 2024)</ref>.</s><s>Some methods have a single model for both GA and GS for efficient inference - <ref type="bibr" target="#b56">(Sundermeyer et al., 2021)</ref> proposed a contact point grasp representation and <ref type="bibr" target="#b70">(Yuan et al., 2023)</ref> extended this with a transformer for grasping as well as placing.</s><s>Other works have investigated the choice of input modality, be it a 3D point cloud <ref type="bibr" target="#b40">(Mousavian et al., 2019;</ref><ref type="bibr" target="#b44">Murali et al., 2020b;</ref><ref type="bibr" target="#b56">Sundermeyer et al., 2021)</ref>, an implicit representation <ref type="bibr" target="#b34">(Lum et al., 2024)</ref> or voxelization of the scene <ref type="bibr" target="#b0">(Breyer et al., 2020;</ref><ref type="bibr" target="#b24">Jiang et al., 2021)</ref>.</s><s>Our framework requires an object-centric point cloud input.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head>Applications of 6-DOF Grasping.</head><p><s>Understanding the applications of 6-DOF Grasping is crucial to designing the right modular framework for this problem.</s><s>Popular applications that use 6-DOF grasp networks as a submodule include target-driven grasping in clutter <ref type="bibr">(Chen et al., 2024a;</ref><ref type="bibr" target="#b44">Murali et al., 2020b;</ref><ref type="bibr" target="#b56">Sundermeyer et al., 2021;</ref><ref type="bibr" target="#b68">Xie et al., 2024)</ref>, dynamic grasping <ref type="bibr" target="#b14">(Fang et al., 2023)</ref> and language-guided semantic manipulation <ref type="bibr" target="#b15">(Fang et al., 2020;</ref><ref type="bibr" target="#b43">Murali et al., 2020a;</ref><ref type="bibr" target="#b58">Tang et al., 2024)</ref> (e.g.</s><s>grasping a mug by its handle for pouring).</s></p><p><s>Given the maturation of instance segmentation models such as SAM2 <ref type="bibr" target="#b49">(Ravi et al., 2024)</ref>, we directly reason with object-centric point cloud input, circumventing the need for scene modeling during training which is cumbersome from a data generation perspective.</s><s>Since downstream knowledge systems <ref type="bibr" target="#b8">(Dalal et al., 2024)</ref> may require these networks to work with either single-view camera observations (in constrained environments)</s></p><p><s>or multi-view setups, we design our framework to handle both scenarios.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head>Diffusion Models in Robot Manipulation.</head><p><s>Diffusion models <ref type="bibr" target="#b21">(Ho et al., 2020;</ref><ref type="bibr" target="#b53">Song and Ermon, 2019)</ref> are a powerful class of generative models.</s><s>Recently the robotics community has applied them to a host of problems involving high-dimensional, multi-modal and continuous distributions: visuomotor policy learning <ref type="bibr" target="#b7">(Chi et al., 2024;</ref><ref type="bibr" target="#b27">Ke et al., 2024)</ref>, grasping <ref type="bibr">(Carvalho et al., 2024;</ref><ref type="bibr" target="#b17">Freiberg et al., 2024;</ref><ref type="bibr" target="#b34">Lum et al., 2024;</ref><ref type="bibr" target="#b61">Urain et al., 2023;</ref><ref type="bibr" target="#b64">Weng et al., 2024;</ref><ref type="bibr" target="#b71">Zhang et al., 2024)</ref>, motion planning <ref type="bibr">(Huang et al., 2024a)</ref>, rearrangement <ref type="bibr" target="#b33">(Liu et al., 2023)</ref>, scene generation <ref type="bibr" target="#b6">(Chen et al., 2024b)</ref>, amongst many others.</s><s>The closest paper to our work is <ref type="bibr" target="#b61">(Urain et al., 2023)</ref> which proposed the problem formulation of 6-DOF antipodal grasping as a diffusion process for known objects (without point cloud input) and <ref type="bibr" target="#b64">(Weng et al., 2024)</ref> which extended the former to dexterous grasping from point cloud observations and added a discriminator for grasp analysis.</s><s>In our framework, we provide a new large-scale multi-gripper dataset and improve upon both GA and GS.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="3.">GraspGen</head><p><s>The objective of grasp generation is to synthesize a large spatially-diverse set of successful grasp poses.</s><s>We need the grasps to be diverse for performant execution in clutter, where many otherwise successful grasps are unreachable or in collision and hence are filtered out at inference time by the motion planner.</s><s>In practice, the required output of the grasp generation is a set of top-𝐾 grasps for the object.</s><s>Generated grasps need to be scored and ranked to return the best performing grasps.</s><s>This is done with grasp evaluation in Sec 3.2.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="3.1.">Grasp Generation with Diffusion</head><p><s>We formulate the problem of 6-DOF grasp generation as a diffusion model in SE(3) <ref type="bibr" target="#b61">(Urain et al., 2023)</ref>.</s><s>For a specific object, the grasp distribution is continuous and highly multimodal, making it a suitable problem for generative modeling.</s><s>At a high level, diffusion models entail adding noise sequentially to the training data.</s><s>This process is reversed during inference time, where the data is generated from noise.</s><s>Urain et al. <ref type="bibr" target="#b61">(Urain et al., 2023)</ref> proposed to learn an energy-based model (EBM) with score-matching Langevin dynamics (SMLD) <ref type="bibr" target="#b53">(Song and Ermon, 2019)</ref>.</s><s>Inference sampling requires computing the logarithmic probability gradient of the EBM network, which is computationally slow.</s><s>Instead, we formulate the problem as a Denoising Diffusion Probabilistic Model (DDPM) <ref type="bibr" target="#b21">(Ho et al., 2020)</ref>, which models a distribution using an iterative denoising process.</s><s>DDPM is empirically faster to compute and simpler to implement.</s><s>Recent work has demonstrated the equivalence between the paradigms <ref type="bibr" target="#b54">(Song et al., 2021)</ref>.</s></p><p><s>The space on which we perform the diffusion is in the SE(3) Lie group.</s><s>Unfortunately, the rotation space is not a Euclidean, but DDPMs are proposed to model data coming from a Euclidean space in R 𝑛 .</s><s>Analogous to (Urain et al., 2023) we factorize SE(3) into SO(3) × R 3 , where R 3 and SO(3) Lie algebra spaces are Euclidean.</s><s>We use a conditional diffusion model since the noise prediction network is conditioned on a point cloud encoding the object shape.</s><s>Translation Normalization.</s><s>Neural networks perform best when the data is normalized and input and outputs are properly scaled.</s><s>For SO(3), the space is bounded between [-𝜋, 𝜋].</s><s>However, translation is unbounded and heavily dependent on the scale of the object point cloud.</s><s>While the object point clouds can be rescaled to be within a bound, the bounds of grasps in SE( <ref type="formula">3</ref>) vary based on each object's shape and pose.</s><s>We normalize the grasp translations by the multiplier 𝜅.</s><s>Instead of setting this value arbitrarily or with a grid search, we compute this from the dataset statistics as 𝜅 =</s></p><formula xml:id="formula_0">1 1 𝑁 ∑︀ 𝑁 𝑖=0 (𝑚𝑎𝑥(𝑡𝑖)-𝑚𝑖𝑛(𝑡𝑖))</formula><p><s>where 𝑡 𝑖 is the translation component in R 3 of all the positive grasps poses 𝒢 + 𝑖 for object 𝑖.</s></p><p><s>Object Tokenization.</s><s><ref type="bibr">PointNet++ (Qi et al., 2017)</ref> is a popular choice as an object encoder for several 6-DOF grasping papers <ref type="bibr" target="#b30">(Liang et al., 2019;</ref><ref type="bibr" target="#b40">Mousavian et al., 2019;</ref><ref type="bibr" target="#b43">Murali et al., 2020a;</ref><ref type="bibr" target="#b61">Urain et al., 2023)</ref>.</s><s>While point cloud transformer architectures <ref type="bibr" target="#b65">(Wu et al., 2022)</ref> are making steady progress, to the best of our knowledge, no generative grasping paper has used them to encode objects.</s><s>We use the recently proposed PointTransformerV3 (PTv3) <ref type="bibr" target="#b66">(Wu et al., 2024)</ref> as a backbone.</s><s>PTv3 uses serialization to convert unstructured point clouds to a structured format, before applying a transformer on this serialized output.</s><s>This sidesteps the process of nearest neighbor ball query search for hierarchical feature processing, a common bottleneck in prior point cloud processing frameworks.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head>Diffusion Network.</head><p><s>The diffusion noise prediction network, as used during inference time, is shown in Fig. <ref type="figure" target="#fig_0">2</ref>. Both the point clouds as well as the grasps are transformed to the point cloud mean center before passing through the noise prediction network.</s><s>During inference, we first sample a noise vector (with batch size 𝐵) and iteratively execute the diffusion reverse process to generate the grasps.</s><s>Through hyper-parameter search we found that 𝑇 = 10 denoising steps are sufficient for our setting.</s><s>While diffusion models that generate images typically run for over 100s of steps, we hypothesize that diffusion on grasps should be less complex, since the grasp dimensionality (3 for translation + 3 for rotation) is significantly lower than the dimensionality of pixels and videos (&gt; 50𝐾 for a 224 × 224 image).</s><s>The training loss is a denoising loss on the position and orientation difference between the predicted vs. actual noise values:</s></p><formula xml:id="formula_1">𝐿 = ‖𝜖 -𝜑(𝑡, g, 𝒳 )‖ 2 2 .</formula><p><s>Here 𝜑 is the noise prediction network and 𝒳 is the object point cloud.</s><s>During training, we sample a random diffusion time step 𝑡 ∈ [0, 𝑇 ] and add random noise g = 𝑔 + 𝜖 to the ground truth grasp 𝑔 ∈ 𝒢 + .</s><s>The diffusion timesteps and grasp poses are processed with position encoding and a multilayer perceptron respectively.</s><s>We empirically found that running two separate denoising processes with their own dedicated scheduler yielded better performance than running a single DDPM for the translation and rotation components.</s><s>Note that the grasp scoring with the discriminator, as explained in the next section, is trained separately and is not used during diffusion model training.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="3.2.">Grasp Evaluation with On-Generator Training</head><p><s>A generative model trained solely on successful grasp data is prone to generating false positives due to model fitting errors.</s><s>In practice, a mechanism is needed to score, rank and filter each grasp before executing it on the robot.</s><s>To address this problem, earlier works <ref type="bibr" target="#b34">(Lum et al., 2024;</ref><ref type="bibr" target="#b40">Mousavian et al., 2019;</ref><ref type="bibr" target="#b64">Weng et al., 2024)</ref> used a separately learned discriminator.</s><s>We propose two key improvements.</s></p><p><s>On-Generator Training.</s><s>Sim-to-real grasp models are typically trained with offline datasets of successful 𝒢 + and unsuccessful grasps 𝒢 -.</s><s>However, we show that the distribution of grasps from the generative model Ĝ is different from this offline dataset.</s><s>We believe this is due to the nature of the grasp sampling algorithm during training.</s><s>For instance, the unsuccessful grasps may never collide with the object (which is the case for ACRONYM <ref type="bibr" target="#b12">(Eppner et al., 2021)</ref>).</s><s>However, some grasps generated by the diffusion model are slightly in collision with the object potentially due to model fitting errors.</s><s>Furthermore, some generated grasps are occasionally outliers and are far away from the object.</s><s>These correspond to noise samples with low likelihoods.</s></p><p><s>We hypothesize that such failure modes can all be removed with training a discriminator with On-Generator training, as described in Algorithm 1.</s><s>We first run inference on the training set with the diffusion model.</s><s>This dataset corresponds to about 7K objects, each with 2K grasp samples per object.</s><s>We then annotate this dataset by simulating the grasps using the same workflow used to generate the initial offline dataset.</s><s>This On-Generator dataset approximately corresponds to the original size of the initial offline dataset.</s></p><p><s>Algorithm 1 GraspGen Training Recipe</s></p><formula xml:id="formula_2">Given: Object dataset 𝒪, Grasp dataset {𝒢 + , 𝒢 -} Compute Translation Normalization: 𝜅 ← 𝑡𝑟𝑎𝑛𝑠_𝑛𝑜𝑟𝑚(𝒢 + ) Train Generator: 𝜋 𝑔𝑒𝑛 ← 𝑡𝑟𝑎𝑖𝑛_𝐷𝐷𝑃 𝑀 (𝒪, 𝒢 + , 𝜅) Sample On-Generator dataset: Ĝ ∼ 𝜋 𝑔𝑒𝑛 (𝒪) Annotate On-Generator dataset: { Ĝ+ , Ĝ-} ← simulate(𝒪, Ĝ) Train Discriminator: 𝜋 𝑑𝑖𝑠 ← 𝑡𝑟𝑎𝑖𝑛_𝑐𝑙𝑎𝑠𝑠𝑖𝑓 𝑖𝑒𝑟({ Ĝ+ , Ĝ-}, 𝜋 𝑔𝑒𝑛 , 𝜅) Return: (𝜋 𝑔𝑒𝑛 , 𝜋 𝑑𝑖𝑠 , 𝜅)</formula><p><s>Efficient Evaluation.</s><s>Prior discriminator architectures <ref type="bibr" target="#b34">(Lum et al., 2024;</ref><ref type="bibr" target="#b40">Mousavian et al., 2019)</ref> had their own object encoder separately trained from scratch.</s><s>We propose a simpler architecture, which reuses the object encoder from the generation stage for the subsequent grasp discrimination step.</s><s>As shown in Fig. <ref type="figure" target="#fig_0">2</ref>, an MLP takes in this object embedding and a corresponding grasp pose and predicts a sigmoid score of grasp success.</s><s>Another important design decision is about efficiently combining the embedding for the object shape and grasp pose.</s><s>In prior work <ref type="bibr" target="#b40">(Mousavian et al., 2019)</ref>, the grasp pose in SO(3) was converted to a point cloud (a handful of canonical points on the gripper were predefined and transformed with the grasp pose), concatenated with the object and passed into a PointNet with an additional input of a segmented point cloud.</s><s>Instead, we simply concatenate the object embedding with a SO(3) × R 3 representation of the grasp pose.</s><s>The discriminator is trained separately from the diffusion-based generator.</s><s>Only the final MLP layer is trained from scratch with a binary cross entropy loss.</s><s>The object encoder from the generator is fronzen and re-used for the discriminator.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="3.3.">Dataset</head><p><s>Our dataset includes 6D gripper transformations and corresponding binary success labels for a repertoire of object meshes.</s><s>The label generation process follows the pipeline used in ACRONYM <ref type="bibr" target="#b12">(Eppner et al., 2021)</ref>.</s></p><p><s>While ACRONYM is based on ShapeNetSem <ref type="bibr" target="#b50">(Savva et al., 2015)</ref>, we use the more permissive, larger, and more diverse Objaverse dataset of 3D objects <ref type="bibr" target="#b9">(Deitke et al., 2023)</ref>.</s><s>Specifically, we select a subset of meshes from Objaverse that overlap with the 1,156 categories in the LVIS dataset <ref type="bibr" target="#b18">(Gupta et al., 2019)</ref> and are licensed under CC BY (ccb), totaling 36,366 meshes.</s><s>To compare with models trained on ACRONYM, we further select a random subset of 8,515 object meshes to match the size to the ACRONYM dataset.</s><s>For each object, 2K grasp transformations are uniformly sampled around the mesh.</s><s>The label of a grasp is determined by simulating a shaking motion with the object in hand in the Isaac simulator <ref type="bibr" target="#b37">(Makoviychuk et al., 2021)</ref>.</s><s>A grasp is considered successful if a stable contact configuration is present after the shaking motion finishes.</s><s>We construct datasets accordingly for the Franka Panda gripper and Robotiq-2f-140.</s><s>We generate a similarly structured dataset for a vacuum gripper (30mm suction cup) where success is labeled using an analytical model <ref type="bibr" target="#b36">(Mahler et al., 2018)</ref>.</s><s>Each gripper comprises ≈ 17M grasps.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="4.">Experimental Evaluation</head></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="4.1.">Simulation Results</head><p><s>Baseline Methods.</s><s>We compare GraspGen with multiple recent methods: Contact-point architectures M2T2 <ref type="bibr" target="#b70">(Yuan et al., 2023)</ref> and Contact-GraspNet <ref type="bibr" target="#b56">(Sundermeyer et al., 2021)</ref>, diffusion architectures DexDiffuser <ref type="bibr" target="#b64">(Weng et al., 2024)</ref> and SE3-Diffusion Fields <ref type="bibr" target="#b61">(Urain et al., 2023)</ref> as well as AnyGrasp <ref type="bibr" target="#b14">(Fang et al., 2023)</ref>.</s><s>We reimplemented SE3-Diffusion Fields with two key differences: (1) a PointNet++ backbone to process the point cloud input of unknown objects and (2) model trained with DDPM <ref type="bibr" target="#b21">(Ho et al., 2020)</ref> instead of SMLD <ref type="bibr" target="#b53">(Song and Ermon, 2019)</ref>.</s><s>Since the model does not score each generated grasp, we use the approximate log-likelihood instead.</s><s>DexDiffuser <ref type="bibr" target="#b64">(Weng et al., 2024)</ref> was originally proposed for dexterous grasping, where grasps are parameterized by a pose and gripper joint configuration.</s><s>Since we focus on pinch and suction</s></p><p><s>Overall Task Success Overall Grasp Success In-Basket On-Shelf On-Table In-Drawer 0 20 40 60 80 100 Success Rate 49.4 65.3 60.7 59.2 72.4 75.0 26.1 34.2 32.8 24.5 46.2 44.8 33.4 43.3 40.9 38.0 49.4 51.3 39.1 51.1 48.9 47.6 59.0 51.7 41.2 53.3 48.1 49.3 63.5 53.9 Oracle Contact-GraspNet M2T2 GraspGen (Partial PC) GraspGen (Complete PC)</s></p><p><s>Figure <ref type="figure">4</ref>: Large-scale evaluation on FetchBench <ref type="bibr" target="#b20">(Han et al., 2024)</ref>.</s><s>GraspGen surpasses all previous methods.</s></p><p><s>grasping, we reuse the architecture with only the pose input.</s><s>We skip comparing to a Variational Auto-encoder (VAE) baseline since it was already demonstrated to have worse performance than the baselines we compared to <ref type="bibr" target="#b56">(Sundermeyer et al., 2021;</ref><ref type="bibr" target="#b61">Urain et al., 2023)</ref> in their corresponding papers.</s><s>We directly compare to these more recent baselines instead of repeating the VAE baseline.</s><s>Full Point Cloud of Single Objects.</s><s>We begin by evaluating grasp generation using a complete point cloud sampled from the object's mesh, without any self-occlusion.</s><s>For each method, we evaluate on a test set of 815 objects with 2K grasps/object, resulting in a total of 1.6 million grasp executions.</s><s>We trained all models using the same training set and splits.</s><s>For M2T2, we just use a single transformer token, since there is only one object in the scene.</s><s>The evaluation pipeline follows the setting of data collection in Sec.</s><s>3.3, where the grasp poses are attempted with a isolated free-floating gripper.</s><s>We present results on the widely used ACRONYM dataset <ref type="bibr" target="#b12">(Eppner et al., 2021)</ref> for the Franka gripper.</s><s>Extended results on GraspGen datasets are presented in the Appendix.</s><s>In this section, we skip comparing with Contact-GraspNet <ref type="bibr" target="#b56">(Sundermeyer et al., 2021)</ref> since this was already shown to be worse in the M2T2 paper <ref type="bibr" target="#b70">(Yuan et al., 2023)</ref> and we further compare it in Sec.</s><s>4.1.</s><s>Due to license restrictions limiting model deployment to registered machines, we were unable to compare to AnyGrasp <ref type="bibr" target="#b14">(Fang et al., 2023)</ref> in these simulation experiments on the compute cluster but evaluated it in the real world on a registered desktop.</s></p><p><s>The results are summarized in the Precision-Coverage curve in Fig. <ref type="figure" target="#fig_1">3</ref>. Precision represents the grasp success rate in simulation, while Coverage is a measure of spatial diversity of the grasps and is the percentage of the ground truth positive grasp set, 𝒢 + , matched by the predicted grasps.</s><s>The matching is done using nearest neighbour assignment (distance of 1𝑐𝑚) used in prior work <ref type="bibr" target="#b40">(Mousavian et al., 2019;</ref><ref type="bibr" target="#b56">Sundermeyer et al., 2021;</ref><ref type="bibr" target="#b70">Yuan et al., 2023)</ref>.</s><s>GraspGen outperforms baselines by over 48 % in terms of Area Under Curve (AUC).</s><s>All methods with discriminative reasoning (GraspGen, DexDiffuser, M2T2) outperformed SE3-Diff, a purely generative method and scored based on the approximate loglihood -cementing the importance of a discriminator in grasp generation.</s><s>This result also demonstrates that the discriminator quality is crucial.</s><s>GraspGen with its On-Generator training is able to better score the grasps compared to the discriminator of DexDiffuser <ref type="bibr" target="#b64">(Weng et al., 2024)</ref>, as it specifically trains for the distribution of grasps from the diffusion model.</s><s>While the discriminator in GraspGen is trained on both positive and negative grasps, M2T2 is trained exclusively on positive grasps and only distinguishes between good and bad contact points, resulting in a worse performance.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head>Task-level Evaluation in Clutter.</head><p><s>We evaluate GraspGen's ability to handle complex grasping in clutter using FetchBench <ref type="bibr" target="#b20">(Han et al., 2024)</ref>, a simulation-based grasping benchmark with diverse procedural scenes.</s></p><p><s>FetchBench simulates all stages of grasping, from perception, grasp pose detection, collision world modeling, to motion planning.</s><s>The experiments are conducted with a Franka Panda robot in 100 scenes (see Fig. <ref type="figure">4</ref>) with 60 tasks per scene for a total of 6k grasp executions.</s><s>To focus solely on grasp pose detection and eliminate confounding factors, we use the ground truth collision mesh of the scene for motion planning with cuRobo <ref type="bibr" target="#b55">(Sundaralingam et al., 2023)</ref>.</s><s>We first report an oracle planner with ground truth grasps from the dataset <ref type="bibr" target="#b12">(Eppner et al., 2021)</ref>, to demonstrate the best grasp performance possible without any sensing or model performance issues.</s><s>We report two success metrics: 1) task success rate, which measures successful completion from grasping to placing the object, and 2) grasp success rate, which tracks successful grasps only.</s><s>The latter is always higher, as some grasps succeed but may slip or collide during retraction.</s><s>Interestingly, the oracle planner achieves only 65 % grasp success and 49.2 % task success.</s><s>This low performance stems from several factors: 1) many scenarios allow grasping but lack a collision-free retraction path, 2) some problems exceed the capabilities of existing motion planners <ref type="bibr" target="#b55">(Sundaralingam et al., 2023)</ref>, and 3) objects are in complex poses where stable grasps exist but are inaccessible.</s><s>Addressing these challenges requires more advanced reasoning policies beyond the scope of this paper.</s><s>Nonetheless, GraspGen achieves SOTA results surpassing Contact-GraspNet <ref type="bibr" target="#b56">(Sundermeyer et al., 2021)</ref> and M2T2 <ref type="bibr" target="#b70">(Yuan et al., 2023)</ref> by 16.9 % and 7.8 % respectively.</s></p><p><s>0.0 0.2 0.4 0.6 0.8 1.0 Coverage 0.5 0.6 0.7 0.8 0.9 1.0 Precision Complete Point Cloud AUC = 0.94152 Partial Point Cloud AUC = 0.88342 Both AUC = 0.93955 0.0 0.2 0.4 0.6 0.8 1.0 Coverage 0.5 0.6 0.7 0.8 0.9 1.0 Precision Complete Point Cloud AUC = 0.54540 Partial Point Cloud AUC = 0.74664 Both AUC = 0.80596 Figure 5: Evaluating on complete (left) vs. single-view point clouds (right) Sensitivity to Occlusions.</s><s>Prior work has proposed 6-DOF grasp generation for either single-view partial point clouds with strong self-occlusion <ref type="bibr" target="#b40">(Mousavian et al., 2019;</ref><ref type="bibr" target="#b56">Sundermeyer et al., 2021;</ref><ref type="bibr" target="#b70">Yuan et al., 2023)</ref> or complete point clouds, obtained by fusing multiple camera views <ref type="bibr" target="#b34">(Lum et al., 2024;</ref><ref type="bibr" target="#b43">Murali et al., 2020a;</ref><ref type="bibr" target="#b61">Urain et al., 2023)</ref>.</s><s>As shown in Fig. <ref type="figure">5</ref>, GraspGen trained on partial point clouds performs poorly on complete point clouds and vice versa.</s><s>By training on a mix of both (50-50 split), GraspGen generalizes across both settings, improving flexibility for downstream applications.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="4.2.">Analysis of On-Generator Training</head><p><s>0.1 0.2 0.3 0.4 0.5 0.6 0.7 EMD between On-Generator and Offline Dataset 0 2 4 6 8 10 Density Positive Grasps Negative Grasps 0.0 0.2 0.4 0.6 0.8 1.0 Coverage 0.70 0.75 0.80 0.85 0.90 0.95 1.00 Precision On-Generator AUC = 0.947 Offline AUC = 0.886 On-Generator &amp; Offline AUC = 0.942 On-Generator training of the discriminator is essential for enabling the model to recognize its own failure modes and filter out erroneous predictions.</s><s>Before we show results with On-Generator training, we first demonstrate that there is a measurable distribution shift between the offline data distribution vs. diffusionmodel generated sample distribution.</s><s>We use the Earth Mover's Distance (EMD) (detailed in the Appendix Sec.</s><s>6.8) and plot this separately for positive and negative grasps for the entire training set of (∼7K) objects in Fig <ref type="figure" target="#fig_2">6</ref></s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head>(left).</head><p><s>There is a substantial non-zero EMD between the offline and on-generator datasets.</s><s>It is especially more pronounced for the negative grasps, since the spatial manifold of unsuccessful grasps (e.g.</s><s>grasps far away or colliding an object are still considered negative examples) is larger than that of successful grasps (i.e.</s><s>grasps need to be close to the object surface).</s><s>This distribution shift justifies our need to train our discriminator to specifically filter out unsuccessful grasps.</s></p><p><s>As shown in Figure <ref type="figure" target="#fig_2">6</ref>, the model trained exclusively on On-Generator data achieved the highest performance.</s></p><p><s>The model trained with the offline dataset performed the worst (6.5 % lower AUC).</s><s>We hypothesize that the On-Generator training captures the false positives of the diffusion model better than the offline dataset.</s><s>For example, the generator may produce grasps that are slightly in collision with the object's collision mesh -cases absent from the offline dataset, which contains only collision-free grasps.</s><s>Additionally, model fitting errors can introduce outliers with small translation or rotation errors, leading to unstable grasps.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="4.3.">Ablation Studies</head><p><s>Analysis of the Discriminator.</s><s>In comparison to SOTA architectures <ref type="bibr" target="#b40">(Mousavian et al., 2019)</ref>, our discriminator is more accurate (6.7% higher AUC) and uses 21× less memory.</s><s>See Appendix 6.6.2 for details.</s></p><p><s>1 2 3 4 5 0.0325 0.0350 0.0375 0.0400 0.0425 0.0450 0.0475 0.0500 m Translation Error 1 2 3 4 5 1.636 1.638 1.640 1.642 1.644 1.646 1.648 1.650 radians Rotation Error 1 2 3 4 5 0.79 0.80 0.81 0.82 0.83 0.84</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head>Recall</head><p><s>Figure <ref type="figure">7</ref>: Ablation on Translation Normalization on the Franka-ACRONYM <ref type="bibr" target="#b12">(Eppner et al., 2021)</ref> dataset.</s><s>𝜅 is plotted on the x-axis Translation Normalization.</s><s>We found a convex relationship between the performance of the diffusion model and the normalization multiplier.</s><s>Fig. <ref type="figure">7</ref> summarizes the key results, where the goal is to minimize the translation/rotation error while maximizing the coverage (recall).</s><s>While an optimal scale factor can be found via hyperparameter grid search, we empirically observe that computing the normalization multiplier using the equation detailed in Sec 3.1) results in a local minima and provides a reliable alternative.</s><s>𝜅=3.27 for Franka gripper.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head>Rotation Representation. All tested representations -6D rotation representation, Euler angles, Lie Algebra -performed comparably. For experimental details see Appendix 6.6.3.</head><p><s>Pointcloud Encoder.</s><s>We demonstrate substantial gains using the SOTA transformer backbone PointTrans-formerV3 (PTv3) <ref type="bibr" target="#b66">(Wu et al., 2024</ref><ref type="bibr">) over PointNet++ (Qi et al., 2017)</ref>.</s><s>PTv3 reduces translation error by 5.3 mm and increases recall by 4 %.</s><s>See Appendix 6.6.4 for more details.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="4.4.">Performance on Multiple Grippers</head><p><s>While the main paper presents comparisons for the Franka Panda gripper, results for the Robotiq-2F-140 and suction grippers are included in the Appendix.</s><s>GraspGen is the most proficient method across all grippers, though performance varies by embodiment.</s><s>In the Franka-sim experiments, GraspGen outperforms M2T2 by 37 % (Fig. <ref type="figure" target="#fig_1">3</ref>), with even larger margins in Robotiq-sim (44 %) and real-robot experiments (57 %).</s><s>This is likely because M2T2 relies on a contact point representation <ref type="bibr" target="#b56">(Sundermeyer et al., 2021)</ref>, which is designed for symmetric, non-adaptive grippers and struggles with adaptive grippers like the Robotiq-2F-140.</s><s>GraspGen also outperforms SE3-Diff <ref type="bibr" target="#b61">(Urain et al., 2023)</ref> across all three grippers.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="4.5.">Real Robot Evaluation</head><p><s>We show that GraspGen generalizes to the real world despite being only trained in simulation.</s><s>Our hardware setup consists of a UR10 arm with a single extrinsically calibrated RealSense D435 RGB-D camera overlooking a tabletop scene.</s><s>Motion planning is done with cuRobo <ref type="bibr" target="#b55">(Sundaralingam et al., 2023)</ref> on a Jetson while NVBlox <ref type="bibr" target="#b38">(Millane et al., 2024)</ref> is used for collision avoidance.</s><s>We use SAM2 <ref type="bibr" target="#b49">(Ravi et al., 2024)</ref> running on a 6000 Ada GPU for instance segmentation, as well as FoundationStereo <ref type="bibr">(Wen et al., 2025)</ref> for depth estimation.</s></p><p><s>We specifically evaluate the model trained on the GraspGen Robotiq-2F-140 dataset.</s><s>We compare GraspGen to M2T2 <ref type="bibr" target="#b70">(Yuan et al., 2023)</ref> since it had the best performance in simulation among all competitors.</s><s>AnyGrasp <ref type="bibr" target="#b14">(Fang et al., 2023)</ref> is another recent grasping in clutter framework trained on real colored point clouds of tabletop objects.</s><s>Due to license restrictions, we were unable to compare to AnyGrasp in our simulation experiments but evaluated it in the real world.</s><s>For both methods, we use the weights and configuration released in the respective papers.</s><s>We had two modifications for M2T2: a 90°rotation of the point cloud around z and a 3D box crop encompassing the robot's workspace to match its training distribution.</s><s>For AnyGrasp, we had to apply a translation offset along the camera's z axis to match the original training dataset, which was collected at a fixed camera depth (despite randomized elevation/azimuth).</s><s>We empirically found that inference without non-maximal suppression was better, most likely since our motion planner <ref type="bibr" target="#b55">(Sundaralingam et al., 2023</ref>) is proficient with goal set targets.</s><s>We were unable to get consistent grasp predictions without these modifications for both models.</s><s>All models return a set of predicted grasps and confidence scores.</s><s>We use the top-100 grasps as pose targets for the motion planner.</s><s>The planner filters out grasps that are in collision or do not have an inverse kinematics solution.</s></p><p><s>Method Isolated Objects Clutter Overall Table Basket Shelf GraspGen 90.5% 83.3% 80.0% 71.4% 81.3% M2T2 <ref type="bibr" target="#b70">(Yuan et al., 2023)</ref> 81.0% 75.0%</s><s>40.0%</s><s>14.3% 52.6% AnyGrasp <ref type="bibr" target="#b14">(Fang et al., 2023)</ref> 85.7% 83.3% 42.9% 42.9% 63. <ref type="table">7</ref> Table <ref type="table">1</ref>: Real Robot -Grasp Success Rates</s></p><p><s>We evaluate four different settings: isolated objects without any clutter, multiple objects on a table, inside a basket, and on a shelf (clockwise, Fig. <ref type="figure" target="#fig_3">8</ref> (right)).</s><s>As shown in Table <ref type="table">1</ref>, GraspGen achieved an overall success rate of 81.3 %, outperforming M2T2 and AnyGrasp by 28 % and 17.6 % respectively.</s><s>GraspGen performed well across different environments, though it struggled in the more challenging shelf and basket setting.</s><s>Motion planning is more diffucult in these settings as cuRobo filters out most grasps due to kinematic/collision restrictions.</s><s>As such, the models need to both 1) generalize to these settings and 2) generate grasps with high coverage, to increase the chances of having feasible grasps after all the filtration steps.</s><s>Since both M2T2 and AnyGrasp are scene-centric models trained only with data for tabletop clutter, they were unable to generalize to more complicated environments.</s><s>M2T2 also did not generate grasps on some smaller objects, most likely due to the low point cloud resolution on these objects when reasoning at the scene level.</s><s>More examples of grasp predictions are provided in the Appendix.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="5.">Conclusion &amp; Limitations</head><p><s>We presented GraspGen, a 6-DOF grasp generation framework with an improved diffusion model, validated across multiple objects and three gripper embodiments.</s><s>GraspGen outperforms baseline methods and achieves state-of-the-art results on the FetchBench <ref type="bibr" target="#b20">(Han et al., 2024)</ref> benchmark for grasping in clutter.</s><s>We hope this framework provides a foundation for future downstream applications.</s></p><p><s>The performance of GraspGen depends on the quality of depth sensing and instance segmentation.</s><s>We noticed that GraspGen struggled to predict grasps for cuboids in practice -we believe that training on more box-like data (which we aim to do in a next version) would resolve this.</s><s>Additionally, it is computationally demanding, requiring approximately 3K GPU hours on NVIDIA V100 8-GPU nodes for data generation and training.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.1.">Qualitative Visualizations of Grasp Predictions</head><p><s>Qualitative grasp predictions are shown in Table <ref type="table">2</ref>. Overall, GraspGen's predictions are more focused on the target object and have greater coverage, when compared to the M2T2 (71) baseline.</s><s>M2T2 sometimes does not generate any grasps for some target objects (the bell pepper in the 2nd row), especially when they are small.</s><s>We believe this is because M2T2 is a scene-centric model, and the resolution is insufficient to capture the geometry of smaller objects (i.e.</s><s>there are too few points on them) -this is unavoidable for models reasoning at the scene-level.</s><s>Furthermore, M2T2 generates several false positive grasps in the environment, which may seep into the contact mask of any neighboring target objects.</s><s>Additional GraspGen grasp predictions on segmented object point clouds (from real objects) are shown in Fig <ref type="figure" target="#fig_0">12</ref>.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.2.">Further Dataset Statistics</head><p><s>A detailed comparison between our GraspGen dataset and prior work in the literature is shown in Table <ref type="table">3</ref>.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.3.">Quantitative Metrics in Radar Chart in Sec. 1</head><p><s>The radar chart in Sec. 1 shows the aggregate performance of GraspGen and the baselines in various settings.</s><s>For the object-centric simulation experiments, the key metric was Area Under Curve (AUC) of a Precision-Coverage curve, as displayed in Fig <ref type="figure" target="#fig_1">3</ref> and 9 for the Franka and Robotiq-2F-140 grippers respectively.</s><s>For the Suction gripper, we did not train a M2T2 model since we were not able to directly apply the contact-graspnet representation.</s><s>Instead, we simply report the coverage metric comparing just the generators of GraspGen and SE3-Diff (62).</s><s>For both the FetchBench and real robot experiments, we report grasp success rates shown in Fig <ref type="figure">4</ref> and Table <ref type="table">1</ref> respectively.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.4.">Baseline Comparisons for Robotiq-2F-140</head><p><s>As summarized in Fig. <ref type="figure">9</ref>, GraspGen outperforms both baselines by a substantial margin -almost double the AUC as M2T2 (71).</s><s>M2T2 uses the contact point formulation from (57), which is designed for symmetric, non-adaptive grippers pinch grippers and hence does not directly transfer to adaptive grippers like the Robotiq-2F-140.</s></p><p><s>Due to the poor performance of this Robotiq-trained M2T2 model, for real-world robot experiments (see Table <ref type="table">1</ref> in Sec.</s><s>4.5) we re-use the M2T2 Franka Panda model with a fixed translation offset (-10𝑐𝑚 along the 𝑧 axis).</s></p><p><s>RGB + Segmentation Mask GraspGen (Ours) M2T2 (71)</s></p><p><s>Table 2: Qualitative grasp predictions from the real robot experiments overlaid on the colored point cloud in the robot frame,</s></p><p><s>for GraspGen (middle column) and the M2T2 (71) baseline (right column).</s><s>From top to bottom, we show a representative example from each of the environments (row 1-3 is in clutter): shelf, basket, tabletop, single isolated object.</s><s>The target object to grasp is highlighted in red on the left column.</s><s>GraspGen only generates grasps for the target object (green grasps in middle column).</s><s>Since M2T2 is a scene-centric model, we plot the predicted grasps for all objects in light blue and the predictions specific for the target object in dark blue.</s><s>Overall, GraspGen's predictions are more focused on the target object and have greater coverage than M2T2.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head>𝑑(𝑔</head><formula xml:id="formula_3">𝑖 , 𝑔 𝑗 ) = ‖𝑡 𝑖 -𝑡 𝑗 ‖ + ⃦ ⃦ LogMap(R -1 𝑖 R 𝑗 ) ⃦ ⃦<label>(1)</label></formula><p><s>We then solve a Linear Sum Assignment optimization problem, which effectively searches for the one-to-one assignment between the samples in both distributions based on the lowest distance.</s><s>We repeat this process for 5 random subsamples of 500 grasps from both distributions, and average to get a score for each object.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.9.">Data Augmentation for Sim2Real transfer</head><p><s>We found that applying noise and data augmentations were crucial for sim2real transfer.</s><s>We apply the following randomizations to the point clouds at every training iteration:</s></p><p><s>• Randomized orientation after point cloud mean centering • Random camera viewpoints • Random subsampled sets of points • Instance segmentation error While modern instance segmentation methods like SAM2(50) are very proficient, they sometimes suffer from overshooting pixels at object boundaries, leading to sizable geometric outliers when projected to 3D.</s><s>As shown in Fig <ref type="figure" target="#fig_4">13</ref> on the left (featuring an upright, orange plate), this causes the grasp network to predict grasps on the outlier regions with high confidence.</s><s>These grasps are potentially unsafe, causing collisions between the robot and the table or walls.</s><s>To train the model to be robust to such errors, we simulate instance segmentation error during training.</s><s>We use Scene Synthesizer (15) to place objects on support surfaces, render the object segmentation mask and dilate them to create artificial outliers.</s><s>Our model trained on such augmentations is robust to such errors as shown in Fig <ref type="figure" target="#fig_4">13</ref> on the right.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.10.">Inference Parameter Tuning</head><p><s>After a GraspGen model is trained, there are two key hyperparameters that a user has to select at inference time: (1) the threshold to filter out grasps of lower quality as well as (2) the number of grasps sampled through the diffusion model.</s><s>In Fig. <ref type="figure">14</ref> we investigate the relationship between the batch size sampled (horizontal axis) and the threshold with the final success rate/precision of the grasp set filtered by the said threshold.</s><s>If the threshold is set very low (below 0.5), the precision of the grasps suffers as expected.</s><s>However, as the threshold is increased, the number of grasps remaining after thresholding also reduces and lowers the the precision.</s><s>When setting a high threshold, one would need to sample a large batch size for best performance.</s></p></div><figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_0"><head>Figure 2 :</head><label>2</label><figDesc><div><p><s>Figure 2: Architecture for the diffusion noise prediction network.</s></p></div></figDesc><graphic coords="4,88.24,85.04,418.75,186.28" type="bitmap" /></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_1"><head>Figure 3 :</head><label>3</label><figDesc><div><p><s>Figure3: Object-centric evaluation on Franka-ACRONYM<ref type="bibr" target="#b12">(Eppner et al., 2021)</ref></s></p></div></figDesc></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_2"><head>Figure 6 :</head><label>6</label><figDesc><div><p><s>Figure 6: Distribution Shift in the On-Generator vs. Offline Datasets (left) and Ablation on Trained Models (right)</s></p></div></figDesc></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_3"><head>Figure 8 :</head><label>8</label><figDesc><div><p><s>Figure 8: We evaluate in diverse cluttered environments in simulation (Han et al., 2024) (left) and real (right).</s></p></div></figDesc><graphic coords="9,62.36,85.04,470.55,141.20" type="bitmap" /></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_4"><head>Figure 13 :</head><label>13</label><figDesc><div><p><s>Figure 13: Grasp model predictions without (left) and with (right) instance segmentation noise augmentation.</s><s>Notice how the outlier points on the bottom right are ignored in the latter model.</s></p></div></figDesc><graphic coords="20,156.47,414.12,282.33,174.51" type="bitmap" /></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_5"><graphic coords="19,62.36,618.42,470.54,113.75" type="bitmap" /></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_6"><graphic coords="21,156.47,174.94,282.35,211.76" type="bitmap" /></figure>
+			<note xmlns="http://www.tei-c.org/ns/1.0" place="foot" xml:id="foot_0"><p><s>© 2025 NVIDIA.</s><s>All rights reserved.</s></p></note>
+		</body>
+		<back>
+
+			<div type="contribution">
+<div xmlns="http://www.tei-c.org/ns/1.0"><p><s>We provide additional details on the following in this supplementary material: Sec.</s><s>6.1 qualitative visualizations of the grasp predictions, Sec.</s><s>6.2 dataset statistics, Sec.</s><s>6.3 radar chart, Sec.</s><s>6.4 evaluations on the GraspGen Robotiq-2f-140 dataset, Sec.</s><s>6.5 evaluations on the GraspGen suction dataset, Sec.</s><s>6.6 ablations, Sec.</s><s>6.7 FetchBench evaluations in clutter, Sec.</s><s>6.8 Earth-Movers Distance calculation Sec.</s><s>6.9 importance of noise augmentation for sim2real, and Sec.</s><s>6.10 a empirical guide to tuning the number of inferred grasps.</s></p><p><s>Please also see the project video for examples of the real robot execution.</s></p></div>
+			</div>
+
+			<div type="annex">
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.">Appendix</head></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.5.">Baseline comparisons for Suction</head><p><s>Quantitative comparisons of the GraspGen generator is shown in Table <ref type="table" target="#tab_3">6</ref>.</s><s>The rotation error is large for suction, since the grasps are symmetric along the approach direction.</s><s>Surprisingly, GraspGen achieves a slightly higher L2 translation error, even though its coverage is substantially larger than SE3-Diff.</s></p><p><s>In terms of learning difficulty, the embodiments rank from hardest to easiest as: Franka, suction, Robotiq.</s><s>We attribute this to gripper complexity -suction is symmetric along the approach direction, while the Robotiq gripper is underactuated.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.6.">Additional Ablations 6.6.1. Ablation on Dataset</head><p><s>We want to demonstrate that our proposed GraspGen datasets are comparable with prior datasets.</s><s>More specifically, we compare to the ACRONYM (14) dataset which is the most widely used 6-DOF grasping dataset for the Franka gripper used in (42; 57; 62; 71).</s><s>We trained two models with the recipe shown in Algorithm 1, on both the ACRONYM and GraspGen-Franka dataset, and tested separately on their corresponding test sets.</s></p><p><s>Both models achieved a overall proficient performance, though the model trained with ACRONYM is slightly better than GraspGen-Franka, including on the test set of the latter.</s><s>We hypothesize that this is due to a mismatch in the simulator (ACRONYM was generated with Flex physics engine while we used Physx) and shape</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.6.2.">Analysis of the Discriminator</head><p><s>As highlighted in (36), the progress in grasp discriminator has been much less than in grasp generation.</s><s>As such, we compare to the discriminator architecture proposed in (42), as shown in Fig. <ref type="figure" target="#fig_9">11</ref>.</s><s>We observe that our discriminator is more performant in terms of accuracy metrics (6.7% and 5.87% higher in AUC and mean Average Precision (mAP) of the binary classification sigmoid scores) and uses 21× less memory for the same batch size compared to (42).</s><s>This is because in (42), the grasp poses 𝑔 ∈ 𝑆𝐸(3) were transformed to a grasp point cloud 𝑋 ∈ R 𝑁 ×3 (where 𝑁 = 5 are predefined set of points on the gripper) and input to a PointNet++ (49) backbone with an additional segmentation label to specify the points from the gripper vs. object.</s><s>This caused the GPU memory to scale 𝒪(𝑁 ×𝐵) where 𝐵 is the batch size.</s><s>However, in GraspGen as shown in Fig. <ref type="figure">2</ref>, we simply pass in the grasp poses in 𝑆𝐸(3) (i.e.</s><s>memory scales with 𝒪(𝐵) instead) without any point cloud duplication.</s><s>We also re-use the object encoder (the biggest part of the network) weights without retraining in the generator for the discriminator, resulting in significantly smaller network than (42).</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.6.3.">Ablation on Rotation representation</head><p><s>We compare three popular rotation representations in grasp learning and computer vision, summarized in Table <ref type="table" target="#tab_1">4</ref>.</s><s>All input values are scaled to [-1,1] before being passed into the diffusion model.</s><s>The 6D rotation representation, which concatenates the first two columns of a rotation matrix, is widely used in computer vision (73).</s><s>We found that these two, along with Euler angles, performed comparably.</s><s>This suggests that  proper normalization is the key factor for effective diffusion model learning on large grasp datasets.</s><s>For all other experiments, we use the Lie algebra representation.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.6.4.">Ablation on Pointcloud Encoder</head><p><s>PointNet++ (49) remains the most widely used backbone for encoding point clouds in robotics.</s><s>While transformer-based architectures have advanced significantly, their adoption in robotics remains limited.</s><s>We demonstrate substantial gains using the SOTA transformer backbone PointTransformerV3 (PTv3) (67).</s><s>As shown in Table <ref type="table" target="#tab_2">5</ref>, PTv3 reduces translation error by 5.3 mm and increases recall by 4 %.</s><s>We hypothesize that this performance gap will further widen with larger-scale data.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.7.">Further Details of FetchBench Experiments</head><p><s>We reimplement FetchBench (22) in Isaac Sim (47).</s><s>Since we want to only compare the performance of grasp generation methods, agnostic of the motion planners, we use the ground truth collision mesh of the scene.</s><s>We specifically use the "FetchMeshCurobo" (for the oracle planner) and "FetchMeshCuroboPtdCGNBeta" (for Contact-GraspNet (57), which only makes one attempt at grasping without any re-trials.</s></p></div>
+<div xmlns="http://www.tei-c.org/ns/1.0"><head n="6.8.">Computing Earth-Movers-Distance (EMD) in Fig. 6</head><p><s>We now describe how we computed the Earth-Movers-Distance for Fig <ref type="figure">6</ref>.</s><s>We want to measure the distribution shift between the data generated by the diffusion model 𝒢 compared to the training dataset Ĝ.</s><s>Given these two datasets for the same object, we subsample 500 grasps from each.</s><s>For each pose 𝑔 𝑖 ∈ 𝒢 and 𝑔 𝑗 ∈ Ĝ, we measure the pair-wise distance using the cost function introduced in (62):</s></p></div><figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_7"><head>Figure 9 :</head><label>9</label><figDesc><div><p><s>Baseline Comparisons for Robotiq-2F-140</s></p></div></figDesc></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_8"><figDesc><div><p><s>ACRONYM AUC = 0.91190 Training Set: GraspGen AUC = 0.90912 (b) GraspGen-Franka test set Figure 10: Dataset Ablation datasets (ACRONYM used ShapeNet (51) while GraspGen uses Objaverse (11)).</s></p></div></figDesc></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_9"><head>Figure 11 :</head><label>11</label><figDesc><div><p><s>Discriminator of GraspGen vs. 6-DOF GraspNet (42)</s></p></div></figDesc></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_10"><head>Figure 12 :</head><label>12</label><figDesc><div><p><s>Examples of grasp predictions overlaid on segmental partial point clouds from real objects.</s></p></div></figDesc></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" xml:id="fig_11"><head>Figure 14 :</head><label>14</label><figDesc><div><p><s>Test-time tuning of Batch Size</s></p></div></figDesc></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" type="table" xml:id="tab_0"><head>Table 3 :</head><label>3</label><figDesc><div><p><s>Comparison of GraspGen with existing grasping datasets.+veand</s><s>-ve denote positive and negative grasp samples, respectively.Adapted from (5).</s></p></div></figDesc><table><row><cell>Dataset</cell><cell>Year</cell><cell>#Grippers</cell><cell cols="3">#Objects #Grasps Grasp Label</cell><cell>Synthesis Method</cell><cell>Code + Data</cell></row><row><cell>HO-3D (21)</cell><cell>2020</cell><cell>1 (Human hand)</cell><cell>10</cell><cell>78K</cell><cell>Only +ve</cell><cell>Human Demo</cell><cell>✓</cell></row><row><cell>EGAD (41)</cell><cell>2020</cell><cell>1 (2-finger)</cell><cell>2,331</cell><cell>233K</cell><cell>Only +ve</cell><cell>Evolutionary Algorithm</cell><cell>✓</cell></row><row><cell>DDG (33)</cell><cell>2020</cell><cell>1 (5-finger)</cell><cell>500</cell><cell>50K</cell><cell>Only +ve</cell><cell>GraspIt + modified Q1 (18)</cell><cell>✗</cell></row><row><cell>DexYCB (6)</cell><cell>2021</cell><cell>1 (Human hand)</cell><cell>20</cell><cell>582K</cell><cell>Only +ve</cell><cell>Human Demo</cell><cell>✓</cell></row><row><cell>Acronym (14)</cell><cell>2021</cell><cell>1 (2-finger)</cell><cell>8,872</cell><cell>17.7M</cell><cell>+ve &amp; -ve</cell><cell>Flex (37)</cell><cell>✓</cell></row><row><cell>UniGrasp (52)</cell><cell>2020</cell><cell>12 (2 &amp; 3finger)</cell><cell>1000</cell><cell>2M+</cell><cell>Only +ve</cell><cell>Contact Points Network + FastGrasp (48)</cell><cell>✓</cell></row><row><cell cols="2">DexGraspNet (63) 2023</cell><cell>1 (5-finger)</cell><cell>5,355</cell><cell>1.3M</cell><cell>Only +ve</cell><cell>Differentiable grasping</cell><cell>✓</cell></row><row><cell>Fast-Grasp'D (61)</cell><cell>2023</cell><cell>3 (3-5 finger)</cell><cell>2,350</cell><cell>1M</cell><cell>Only +ve</cell><cell>Differentiable grasping</cell><cell>✗</cell></row><row><cell cols="2">GenDexGrasp (31) 2023</cell><cell>5 (2-5 finger)</cell><cell>58</cell><cell>436K</cell><cell>Only +ve</cell><cell>Differentiable grasping</cell><cell>✓</cell></row><row><cell cols="3">MultiGripperGrasp 2024 11 (2-5 finger &amp; Human)</cell><cell>345</cell><cell>30.4M</cell><cell>Ranked</cell><cell>GraspIt + Isaac Sim (47)</cell><cell>✓</cell></row><row><cell cols="2">GraspGen (Ours) 2025</cell><cell>3 (2-finger &amp; Suction)</cell><cell>8,515</cell><cell>53.1M</cell><cell>+ve &amp; -ve</cell><cell>Sampling + Isaac Sim (47)</cell><cell>✓</cell></row></table></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" type="table" xml:id="tab_1"><head>Table 4 :</head><label>4</label><figDesc><div><p><s>Ablation on Rotation Representation</s></p></div></figDesc><table><row><cell>Represen-tation</cell><cell>Limits</cell><cell>Translation Error (cm)</cell><cell>Rotation Error (rad)</cell><cell>Coverage (%)</cell></row><row><cell>6D (74)</cell><cell>[-1, 1]</cell><cell>3.126 (± 0.0372)</cell><cell>0.557 (± 0.003)</cell><cell>84.86 (± 0.301)</cell></row><row><cell>Euler angles</cell><cell>[-𝜋, 𝜋]</cell><cell>3.047 (± 0.0045)</cell><cell>0.541 (± 0.001)</cell><cell>84.78 (± 0.142)</cell></row><row><cell>Lie Algebra (62)</cell><cell>[-𝜋, 𝜋]</cell><cell>3.008 (± 0.0200)</cell><cell>0.535 (± 0.002)</cell><cell>84.86 (± 0.096)</cell></row></table></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" type="table" xml:id="tab_2"><head>Table 5 :</head><label>5</label><figDesc><div><p><s>Ablation on Generator Backbone</s></p></div></figDesc><table><row><cell>Object</cell><cell>Translation</cell><cell>Rotation</cell><cell>Coverage</cell></row><row><cell>Encoder</cell><cell>Error (cm)</cell><cell>Error (rad)</cell><cell>(%)</cell></row><row><cell>PointNet++ (49)</cell><cell>3.724 (± 0.0221)</cell><cell>0.637 (± 0.0011)</cell><cell>79.15 (± 0.114)</cell></row><row><cell>PointTransformerV3 (67)</cell><cell>3.126 (± 0.0372)</cell><cell>0.557 (± 0.003)</cell><cell>84.86 (± 0.301)</cell></row></table></figure>
+<figure xmlns="http://www.tei-c.org/ns/1.0" type="table" xml:id="tab_3"><head>Table 6 :</head><label>6</label><figDesc><div><p><s>Baseline Comparisons for Suction</s></p></div></figDesc><table><row><cell>Object</cell><cell>Translation</cell><cell>Rotation</cell><cell>Coverage</cell></row><row><cell>Encoder</cell><cell>Error (cm)</cell><cell>Error (radians)</cell><cell>(%)</cell></row><row><cell>GraspGen</cell><cell>7.79</cell><cell>1.83</cell><cell>73.1</cell></row><row><cell>SE3-Diff (62)</cell><cell>6.12</cell><cell>1.87</cell><cell>38.5</cell></row></table></figure>
+			</div>
+			<div type="references">
+
+				<listBibl>
+
+<biblStruct status="extracted" xml:id="b0">
+	<analytic>
+		<title level="a" type="main">Volumetric grasping network: Real-time 6 dof grasp detection in clutter</title>
+		<author>
+			<persName><forename type="first">Michel</forename><surname>Breyer</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jen</forename></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jen</forename><surname>Chung</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lionel</forename><surname>Ott</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Siegwart</forename><surname>Roland</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nieto</forename><surname>Juan</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Conference on Robot Learning</title>
+		<imprint>
+			<date type="published" when="2020">2020</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Michel Breyer, Jen Jen Chung, Lionel Ott, Siegwart Roland, and Nieto Juan. Volumetric grasping network: Real-time 6 dof grasp detection in clutter. In Conference on Robot Learning, 2020. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b1">
+	<analytic>
+		<title level="a" type="main">More than a feeling: Learning to grasp and regrasp using vision and touch</title>
+		<author>
+			<persName><forename type="first">Roberto</forename><surname>Calandra</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Andrew</forename><surname>Owens</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dinesh</forename><surname>Jayaraman</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Justin</forename><surname>Lin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wenzhen</forename><surname>Yuan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jitendra</forename><surname>Malik</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Edward</forename><forename type="middle">H</forename><surname>Adelson</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Sergey</forename><surname>Levine</surname></persName>
+		</author>
+		<idno type="DOI">10.1109/LRA.2018.2852779</idno>
+		<ptr target="https://arxiv.org/abs/1805.11085.1" />
+	</analytic>
+	<monogr>
+		<title level="j">IEEE Robotics and Automation Letters</title>
+		<imprint>
+			<biblScope unit="volume">3</biblScope>
+			<biblScope unit="issue">4</biblScope>
+			<biblScope unit="page" from="3300" to="3307" />
+			<date type="published" when="2018">2018</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Roberto Calandra, Andrew Owens, Dinesh Jayaraman, Justin Lin, Wenzhen Yuan, Jitendra Malik, Edward H. Adelson, and Sergey Levine. More than a feeling: Learning to grasp and regrasp using vision and touch. IEEE Robotics and Automation Letters, 3(4):3300-3307, 2018. doi: 10.1109/LRA.2018.2852779. URL https://arxiv.org/abs/1805.11085. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b2">
+	<monogr>
+		<title level="m" type="main">Grasp diffusion network: Learning grasp generators from partial point clouds with diffusion models in so(3)xr3, 2024</title>
+		<author>
+			<persName><forename type="first">Joao</forename><surname>Carvalho</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">An</forename><forename type="middle">T</forename><surname>Le</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Philipp</forename><surname>Jahr</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Qiao</forename><surname>Sun</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Julen</forename><surname>Urain</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dorothea</forename><surname>Koert</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jan</forename><surname>Peters</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2412.08398.3" />
+		<imprint/>
+	</monogr>
+	<note type="raw_reference">Joao Carvalho, An T. Le, Philipp Jahr, Qiao Sun, Julen Urain, Dorothea Koert, and Jan Peters. Grasp diffusion network: Learning grasp generators from partial point clouds with diffusion models in so(3)xr3, 2024. URL https://arxiv.org/abs/2412.08398. 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b3">
+	<monogr>
+		<title level="m" type="main">Multigrippergrasp: A dataset for robotic grasping from parallel jaw grippers to dexterous hands</title>
+		<author>
+			<persName><forename type="first">Felipe</forename><surname>Luis</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ninad</forename><surname>Casas</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Khargonkar</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yu</forename><surname>Balakrishnan Prabhakaran</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Xiang</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2403.09841.17" />
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Luis Felipe Casas, Ninad Khargonkar, Balakrishnan Prabhakaran, and Yu Xiang. Multigrippergrasp: A dataset for robotic grasping from parallel jaw grippers to dexterous hands, 2024. URL https://arxiv.org/abs/ 2403.09841. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b4">
+	<analytic>
+		<title level="a" type="main">Dexycb: A benchmark for capturing hand grasping of objects</title>
+		<author>
+			<persName><forename type="first">Yu-Wei</forename><surname>Chao</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wei</forename><surname>Yang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yu</forename><surname>Xiang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Pavlo</forename><surname>Molchanov</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ankur</forename><surname>Handa</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jonathan</forename><surname>Tremblay</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">S</forename><surname>Yashraj</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Karl</forename><surname>Narang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Umar</forename><surname>Van Wyk</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Stan</forename><surname>Iqbal</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Birchfield</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition</title>
+		<meeting>the IEEE/CVF Conference on Computer Vision and Pattern Recognition</meeting>
+		<imprint>
+			<date type="published" when="2021">2021</date>
+			<biblScope unit="page">17</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Yu-Wei Chao, Wei Yang, Yu Xiang, Pavlo Molchanov, Ankur Handa, Jonathan Tremblay, Yashraj S Narang, Karl Van Wyk, Umar Iqbal, Stan Birchfield, et al. Dexycb: A benchmark for capturing hand grasping of objects. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 9044-9053, 2021. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b5">
+	<monogr>
+		<title level="m" type="main">Region-aware grasp framework with normalized grasp space for efficient 6-dof grasping</title>
+		<author>
+			<persName><forename type="first">Siang</forename><surname>Chen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Pengwei</forename><surname>Xie</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wei</forename><surname>Tang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dingchang</forename><surname>Hu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yixiang</forename><surname>Dai</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Guijin</forename><surname>Wang</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2406.01767.2" />
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Siang Chen, Pengwei Xie, Wei Tang, Dingchang Hu, Yixiang Dai, and Guijin Wang. Region-aware grasp framework with normalized grasp space for efficient 6-dof grasping, 2024a. URL https://arxiv.org/ abs/2406.01767. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b6">
+	<monogr>
+		<title level="m" type="main">Urdformer: A pipeline for constructing articulated simulation environments from real-world images</title>
+		<author>
+			<persName><forename type="first">Zoey</forename><surname>Chen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Aaron</forename><surname>Walsman</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Marius</forename><surname>Memmel</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kaichun</forename><surname>Mo</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Alex</forename><surname>Fang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Karthikeya</forename><surname>Vemuri</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Alan</forename><surname>Wu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Abhishek</forename><surname>Gupta</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2405.11656</idno>
+		<imprint>
+			<date type="published" when="2024-03">2024b. 3</date>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Zoey Chen, Aaron Walsman, Marius Memmel, Kaichun Mo, Alex Fang, Karthikeya Vemuri, Alan Wu, Dieter Fox, and Abhishek Gupta. Urdformer: A pipeline for constructing articulated simulation environments from real-world images. arXiv preprint arXiv:2405.11656, 2024b. 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b7">
+	<monogr>
+		<author>
+			<persName><forename type="first">Cheng</forename><surname>Chi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Zhenjia</forename><surname>Xu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Siyuan</forename><surname>Feng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Eric</forename><surname>Cousineau</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yilun</forename><surname>Du</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Benjamin</forename><surname>Burchfiel</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Russ</forename><surname>Tedrake</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Shuran</forename><surname>Song</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2303.04137.3" />
+		<title level="m">Diffusion policy: Visuomotor policy learning via action diffusion</title>
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Cheng Chi, Zhenjia Xu, Siyuan Feng, Eric Cousineau, Yilun Du, Benjamin Burchfiel, Russ Tedrake, and Shuran Song. Diffusion policy: Visuomotor policy learning via action diffusion, 2024. URL https://arxiv.org/ abs/2303.04137. 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b8">
+	<monogr>
+		<author>
+			<persName><forename type="first">Murtaza</forename><surname>Dalal</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Min</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Walter</forename><surname>Talbott</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Chen</forename><surname>Chen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Deepak</forename><surname>Pathak</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jian</forename><surname>Zhang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ruslan</forename><surname>Salakhutdinov</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2410.22332</idno>
+		<title level="m">Local policies enable zero-shot long-horizon manipulation</title>
+		<imprint>
+			<date type="published" when="2024">2024</date>
+			<biblScope unit="volume">1</biblScope>
+			<biblScope unit="page">2</biblScope>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Murtaza Dalal, Min Liu, Walter Talbott, Chen Chen, Deepak Pathak, Jian Zhang, and Ruslan Salakhutdinov. Local policies enable zero-shot long-horizon manipulation. arXiv preprint arXiv:2410.22332, 2024. 1, 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b9">
+	<analytic>
+		<title level="a" type="main">Objaverse: A universe of annotated 3d objects</title>
+		<author>
+			<persName><forename type="first">Matt</forename><surname>Deitke</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dustin</forename><surname>Schwenk</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jordi</forename><surname>Salvador</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Luca</forename><surname>Weihs</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Oscar</forename><surname>Michel</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Eli</forename><surname>Vanderbilt</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ludwig</forename><surname>Schmidt</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kiana</forename><surname>Ehsani</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Aniruddha</forename><surname>Kembhavi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ali</forename><surname>Farhadi</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition</title>
+		<meeting>the IEEE/CVF Conference on Computer Vision and Pattern Recognition</meeting>
+		<imprint>
+			<date type="published" when="2023">2023</date>
+			<biblScope unit="volume">5</biblScope>
+			<biblScope unit="page">18</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Matt Deitke, Dustin Schwenk, Jordi Salvador, Luca Weihs, Oscar Michel, Eli VanderBilt, Ludwig Schmidt, Kiana Ehsani, Aniruddha Kembhavi, and Ali Farhadi. Objaverse: A universe of annotated 3d objects. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 13142-13153, 2023. 5, 18</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b10">
+	<analytic>
+		<title level="a" type="main">Self-supervised 6d object pose estimation for robot manipulation</title>
+		<author>
+			<persName><forename type="first">Xinke</forename><surname>Deng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yu</forename><surname>Xiang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arsalan</forename><surname>Mousavian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Clemens</forename><surname>Eppner</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Timothy</forename><surname>Bretl</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/1909.11652.1" />
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the IEEE International Conference on Robotics and Automation (ICRA)</title>
+		<meeting>the IEEE International Conference on Robotics and Automation (ICRA)</meeting>
+		<imprint>
+			<date type="published" when="2020">2020</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Xinke Deng, Yu Xiang, Arsalan Mousavian, Clemens Eppner, Timothy Bretl, and Dieter Fox. Self-supervised 6d object pose estimation for robot manipulation. In Proceedings of the IEEE International Conference on Robotics and Automation (ICRA), 2020. URL https://arxiv.org/abs/1909.11652. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b11">
+	<monogr>
+		<title level="m" type="main">Graspmolmo: Generalizable task-oriented grasping via large-scale synthetic data generation</title>
+		<author>
+			<persName><forename type="first">Abhay</forename><surname>Deshpande</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yuquan</forename><surname>Deng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arijit</forename><surname>Ray</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jordi</forename><surname>Salvador</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Winson</forename><surname>Han</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jiafei</forename><surname>Duan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kuo-Hao</forename><surname>Zeng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yuke</forename><surname>Zhu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ranjay</forename><surname>Krishna</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Rose</forename><surname>Hendrix</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2505.13441.1" />
+		<imprint>
+			<date type="published" when="2025">2025</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Abhay Deshpande, Yuquan Deng, Arijit Ray, Jordi Salvador, Winson Han, Jiafei Duan, Kuo-Hao Zeng, Yuke Zhu, Ranjay Krishna, and Rose Hendrix. Graspmolmo: Generalizable task-oriented grasping via large-scale synthetic data generation, 2025. URL https://arxiv.org/abs/2505.13441. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b12">
+	<analytic>
+		<title level="a" type="main">Acronym: A large-scale grasp dataset based on simulation</title>
+		<author>
+			<persName><forename type="first">Clemens</forename><surname>Eppner</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arsalan</forename><surname>Mousavian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">2021 IEEE International Conference on Robotics and Automation (ICRA)</title>
+		<imprint>
+			<date type="published" when="2021">2021. 1, 4, 5, 6, 7, 8, 17</date>
+			<biblScope unit="page">18</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Clemens Eppner, Arsalan Mousavian, and Dieter Fox. Acronym: A large-scale grasp dataset based on simulation. In 2021 IEEE International Conference on Robotics and Automation (ICRA), pages 6222-6227. IEEE, 2021. 1, 4, 5, 6, 7, 8, 17, 18</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b13">
+	<analytic>
+		<title level="a" type="main">scene synthesizer: A python library for procedural scene generation in robot manipulation</title>
+		<author>
+			<persName><forename type="first">Clemens</forename><surname>Eppner</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Adithyavairavan</forename><surname>Murali</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Caelan</forename><surname>Garrett</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">O'</forename><surname>Rowland</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tucker</forename><surname>Flaherty</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wei</forename><surname>Hermans</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Yang</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Fox</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="j">Journal of Open Source Software</title>
+		<imprint>
+			<biblScope unit="page">20</biblScope>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Clemens Eppner, Adithyavairavan Murali, Caelan Garrett, Rowland O&apos;Flaherty, Tucker Hermans, Wei Yang, and Dieter Fox. scene synthesizer: A python library for procedural scene generation in robot manipulation. Journal of Open Source Software, 2024. 20</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b14">
+	<analytic>
+		<title level="a" type="main">Anygrasp: Robust and efficient grasp perception in spatial and temporal domains</title>
+		<author>
+			<persName><forename type="first">Chenxi</forename><surname>Hao-Shu Fang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Hongjie</forename><surname>Wang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Minghao</forename><surname>Fang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jirong</forename><surname>Gou</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Hengxu</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wenhai</forename><surname>Yan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yichen</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Cewu</forename><surname>Xie</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Lu</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="j">IEEE Transactions on Robotics</title>
+		<imprint>
+			<date type="published" when="2009">2023. 2, 5, 6, 8, 9</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Hao-Shu Fang, Chenxi Wang, Hongjie Fang, Minghao Gou, Jirong Liu, Hengxu Yan, Wenhai Liu, Yichen Xie, and Cewu Lu. Anygrasp: Robust and efficient grasp perception in spatial and temporal domains. IEEE Transactions on Robotics (T-RO), 2023. 2, 5, 6, 8, 9</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b15">
+	<analytic>
+		<title level="a" type="main">Learning task-oriented grasping for tool manipulation from simulated self-supervision</title>
+		<author>
+			<persName><forename type="first">Kuan</forename><surname>Fang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yuke</forename><surname>Zhu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Animesh</forename><surname>Garg</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Andrey</forename><surname>Kurenkov</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Viraj</forename><surname>Mehta</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Li</forename><surname>Fei-Fei</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Silvio</forename><surname>Savarese</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="j">The International Journal of Robotics Research</title>
+		<imprint>
+			<biblScope unit="volume">39</biblScope>
+			<biblScope unit="issue">2-3</biblScope>
+			<biblScope unit="page" from="202" to="216" />
+			<date type="published" when="2020">2020</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Kuan Fang, Yuke Zhu, Animesh Garg, Andrey Kurenkov, Viraj Mehta, Li Fei-Fei, and Silvio Savarese. Learning task-oriented grasping for tool manipulation from simulated self-supervision. The International Journal of Robotics Research, 39(2-3):202-216, 2020. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b16">
+	<analytic>
+		<title level="a" type="main">Planning optimal grasps</title>
+		<author>
+			<persName><forename type="first">Carlo</forename><surname>Ferrari</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">John</forename><forename type="middle">F</forename><surname>Canny</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">International Conference on Robotics and Automation (ICRA)</title>
+		<imprint>
+			<publisher>IEEE</publisher>
+			<date type="published" when="1992">1992</date>
+			<biblScope unit="volume">3</biblScope>
+			<biblScope unit="page">17</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Carlo Ferrari, John F Canny, et al. Planning optimal grasps. In International Conference on Robotics and Automation (ICRA), volume 3, page 6. IEEE, 1992. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b17">
+	<monogr>
+		<title level="m" type="main">Diffusion for multi-embodiment grasping</title>
+		<author>
+			<persName><forename type="first">Roman</forename><surname>Freiberg</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Alexander</forename><surname>Qualmann</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Anh</forename><surname>Ngo</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Gerhard</forename><surname>Vien</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Neumann</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2410.18835.3" />
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Roman Freiberg, Alexander Qualmann, Ngo Anh Vien, and Gerhard Neumann. Diffusion for multi-embodiment grasping, 2024. URL https://arxiv.org/abs/2410.18835. 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b18">
+	<analytic>
+		<title level="a" type="main">Lvis: A dataset for large vocabulary instance segmentation</title>
+		<author>
+			<persName><forename type="first">Agrim</forename><surname>Gupta</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Piotr</forename><surname>Dollar</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ross</forename><surname>Girshick</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the IEEE/CVF conference on computer vision and pattern recognition</title>
+		<meeting>the IEEE/CVF conference on computer vision and pattern recognition</meeting>
+		<imprint>
+			<date type="published" when="2019">2019</date>
+			<biblScope unit="page" from="5356" to="5364" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Agrim Gupta, Piotr Dollar, and Ross Girshick. Lvis: A dataset for large vocabulary instance segmentation. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 5356-5364, 2019. 5</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b19">
+	<analytic>
+		<title level="a" type="main">Honnotate: A method for 3d annotation of hand and object poses</title>
+		<author>
+			<persName><forename type="first">Shreyas</forename><surname>Hampali</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Mahdi</forename><surname>Rad</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Markus</forename><surname>Oberweger</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Vincent</forename><surname>Lepetit</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the IEEE/CVF conference on computer vision and pattern recognition</title>
+		<meeting>the IEEE/CVF conference on computer vision and pattern recognition</meeting>
+		<imprint>
+			<date type="published" when="2020">2020</date>
+			<biblScope unit="page">17</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Shreyas Hampali, Mahdi Rad, Markus Oberweger, and Vincent Lepetit. Honnotate: A method for 3d annotation of hand and object poses. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 3196-3206, 2020. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b20">
+	<monogr>
+		<title level="m" type="main">Fetchbench: A simulation benchmark for robot fetching</title>
+		<author>
+			<persName><forename type="first">Beining</forename><surname>Han</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Meenal</forename><surname>Parakh</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Derek</forename><surname>Geng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jack</forename><forename type="middle">A</forename><surname>Defay</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Luyang</forename><surname>Gan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jia</forename><surname>Deng</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2406.11793</idno>
+		<imprint>
+			<date type="published" when="2024">2024. 1, 6, 9, 19</date>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Beining Han, Meenal Parakh, Derek Geng, Jack A Defay, Luyang Gan, and Jia Deng. Fetchbench: A simulation benchmark for robot fetching. arXiv preprint arXiv:2406.11793, 2024. 1, 6, 9, 19</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b21">
+	<monogr>
+		<title level="m" type="main">Denoising diffusion probabilistic models</title>
+		<author>
+			<persName><forename type="first">Jonathan</forename><surname>Ho</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ajay</forename><surname>Jain</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Pieter</forename><surname>Abbeel</surname></persName>
+		</author>
+		<idno>arxiv:2006.11239</idno>
+		<imprint>
+			<date type="published" when="2020">2020</date>
+			<biblScope unit="volume">3</biblScope>
+			<biblScope unit="page">5</biblScope>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Jonathan Ho, Ajay Jain, and Pieter Abbeel. Denoising diffusion probabilistic models. arXiv preprint arxiv:2006.11239, 2020. 3, 5</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b22">
+	<monogr>
+		<title level="m" type="main">Diffusionseeder: Seeding motion optimization with diffusion for rapid motion planning</title>
+		<author>
+			<persName><forename type="first">Huang</forename><surname>Huang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Balakumar</forename><surname>Sundaralingam</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arsalan</forename><surname>Mousavian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Adithyavairavan</forename><surname>Murali</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ken</forename><surname>Goldberg</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+		</author>
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Huang Huang, Balakumar Sundaralingam, Arsalan Mousavian, Adithyavairavan Murali, Ken Goldberg, and Dieter Fox. Diffusionseeder: Seeding motion optimization with diffusion for rapid motion planning. 2024a.</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b23">
+	<monogr>
+		<author>
+			<persName><forename type="first">Wenlong</forename><surname>Huang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Chen</forename><surname>Wang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yunzhu</forename><surname>Li</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ruohan</forename><surname>Zhang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Li</forename><surname>Fei-Fei</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2409.01652</idno>
+		<title level="m">Rekep: Spatio-temporal reasoning of relational keypoint constraints for robotic manipulation</title>
+		<imprint>
+			<date type="published" when="2024-01">2024b. 1</date>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Wenlong Huang, Chen Wang, Yunzhu Li, Ruohan Zhang, and Li Fei-Fei. Rekep: Spatio-temporal reasoning of relational keypoint constraints for robotic manipulation. arXiv preprint arXiv:2409.01652, 2024b. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b24">
+	<monogr>
+		<title level="m" type="main">Synergies between affordance and geometry: 6-dof grasp detection via implicit representations. Robotics: science and systems</title>
+		<author>
+			<persName><forename type="first">Zhenyu</forename><surname>Jiang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yifeng</forename><surname>Zhu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Maxwell</forename><surname>Svetlik</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kuan</forename><surname>Fang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yuke</forename><surname>Zhu</surname></persName>
+		</author>
+		<imprint>
+			<date type="published" when="2021">2021</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Zhenyu Jiang, Yifeng Zhu, Maxwell Svetlik, Kuan Fang, and Yuke Zhu. Synergies between affordance and geometry: 6-dof grasp detection via implicit representations. Robotics: science and systems, 2021. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b25">
+	<analytic>
+		<title level="a" type="main">Robo-abc: Affordance generalization beyond categories via semantic correspondence for robot manipulation</title>
+		<author>
+			<persName><forename type="first">Yuanchen</forename><surname>Ju</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kaizhe</forename><surname>Hu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Guowei</forename><surname>Zhang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Gu</forename><surname>Zhang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Mingrun</forename><surname>Jiang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Huazhe</forename><surname>Xu</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">European Conference on Computer Vision</title>
+		<imprint>
+			<publisher>Springer</publisher>
+			<date type="published" when="2025">2025</date>
+			<biblScope unit="page" from="222" to="239" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Yuanchen Ju, Kaizhe Hu, Guowei Zhang, Gu Zhang, Mingrun Jiang, and Huazhe Xu. Robo-abc: Affordance generalization beyond categories via semantic correspondence for robot manipulation. In European Conference on Computer Vision, pages 222-239. Springer, 2025. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b26">
+	<monogr>
+		<title level="m" type="main">Qt-opt: Scalable deep reinforcement learning for vision-based robotic manipulation</title>
+		<author>
+			<persName><forename type="first">Dmitry</forename><surname>Kalashnikov</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Alex</forename><surname>Irpan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Peter</forename><surname>Pastor</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Julian</forename><surname>Ibarz</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Alexander</forename><surname>Herzog</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Eric</forename><surname>Jang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Deirdre</forename><surname>Quillen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ethan</forename><surname>Holly</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Mrinal</forename><surname>Kalakrishnan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Vincent</forename><surname>Vanhoucke</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Sergey</forename><surname>Levine</surname></persName>
+		</author>
+		<imprint>
+			<date type="published" when="2018">2018</date>
+			<publisher>Conference on Robot Learning</publisher>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Dmitry Kalashnikov, Alex Irpan, Peter Pastor, Julian Ibarz, Alexander Herzog, Eric Jang, Deirdre Quillen, Ethan Holly, Mrinal Kalakrishnan, Vincent Vanhoucke, and Sergey Levine. Qt-opt: Scalable deep reinforcement learning for vision-based robotic manipulation. Conference on Robot Learning, 2018. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b27">
+	<monogr>
+		<author>
+			<persName><forename type="first">Tsung-Wei</forename><surname>Ke</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2402.10885.3" />
+		<title level="m">Nikolaos Gkanatsios, and Katerina Fragkiadaki. 3d diffuser actor: Policy diffusion with 3d scene representations</title>
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Tsung-Wei Ke, Nikolaos Gkanatsios, and Katerina Fragkiadaki. 3d diffuser actor: Policy diffusion with 3d scene representations, 2024. URL https://arxiv.org/abs/2402.10885. 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b28">
+	<monogr>
+		<title level="m" type="main">Ram: Retrieval-based affordance transfer for generalizable zero-shot robotic manipulation</title>
+		<author>
+			<persName><forename type="first">Yuxuan</forename><surname>Kuang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Junjie</forename><surname>Ye</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Haoran</forename><surname>Geng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jiageng</forename><surname>Mao</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Congyue</forename><surname>Deng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Leonidas</forename><surname>Guibas</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">He</forename><surname>Wang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yue</forename><surname>Wang</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2407.04689</idno>
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Yuxuan Kuang, Junjie Ye, Haoran Geng, Jiageng Mao, Congyue Deng, Leonidas Guibas, He Wang, and Yue Wang. Ram: Retrieval-based affordance transfer for generalizable zero-shot robotic manipulation. arXiv preprint arXiv:2407.04689, 2024. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b29">
+	<analytic>
+		<title level="a" type="main">Gendexgrasp: Generalizable dexterous grasping</title>
+		<author>
+			<persName><forename type="first">Puhao</forename><surname>Li</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tengyu</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yuyang</forename><surname>Li</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yiran</forename><surname>Geng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yixin</forename><surname>Zhu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yaodong</forename><surname>Yang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Siyuan</forename><surname>Huang</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">2023 IEEE International Conference on Robotics and Automation (ICRA)</title>
+		<imprint>
+			<publisher>IEEE</publisher>
+			<date type="published" when="2023">2023</date>
+			<biblScope unit="page">17</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Puhao Li, Tengyu Liu, Yuyang Li, Yiran Geng, Yixin Zhu, Yaodong Yang, and Siyuan Huang. Gendexgrasp: Generalizable dexterous grasping. In 2023 IEEE International Conference on Robotics and Automation (ICRA), pages 8068-8074. IEEE, 2023. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b30">
+	<analytic>
+		<title level="a" type="main">Pointnetgpd: Detecting grasp configurations from point sets</title>
+		<author>
+			<persName><forename type="first">Hongzhuo</forename><surname>Liang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Xiaojian</forename><surname>Ma</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Shuang</forename><surname>Li</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Michael</forename><surname>Gorner</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Song</forename><surname>Tang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Bin</forename><surname>Fang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Fuchun</forename><surname>Sun</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jianwei</forename><surname>Zhang</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">IEEE International Conference on Robotics and Automation</title>
+		<imprint>
+			<date type="published" when="2019">2019</date>
+			<biblScope unit="volume">2</biblScope>
+			<biblScope unit="page">3</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Hongzhuo Liang, Xiaojian Ma, Shuang Li, Michael Gorner, Song Tang, Bin Fang, Fuchun Sun, and Jianwei Zhang. Pointnetgpd: Detecting grasp configurations from point sets. In IEEE International Conference on Robotics and Automation, 2019. 2, 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b31">
+	<monogr>
+		<title level="m" type="main">Deep differentiable grasp planner for high-dof grippers</title>
+		<author>
+			<persName><forename type="first">Min</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Zherong</forename><surname>Pan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kai</forename><surname>Xu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kanishka</forename><surname>Ganguly</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dinesh</forename><surname>Manocha</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2002.01530</idno>
+		<imprint>
+			<date type="published" when="2020">2020</date>
+			<biblScope unit="page">17</biblScope>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Min Liu, Zherong Pan, Kai Xu, Kanishka Ganguly, and Dinesh Manocha. Deep differentiable grasp planner for high-dof grippers. arXiv preprint arXiv:2002.01530, 2020. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b32">
+	<monogr>
+		<author>
+			<persName><forename type="first">Peiqi</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yaswanth</forename><surname>Orru</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Chris</forename><surname>Paxton</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nur</forename><surname>Muhammad Mahi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lerrel</forename><surname>Shafiullah</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Pinto</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2401.12202</idno>
+		<title level="m">Ok-robot: What really matters in integrating open-knowledge models for robotics</title>
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Peiqi Liu, Yaswanth Orru, Chris Paxton, Nur Muhammad Mahi Shafiullah, and Lerrel Pinto. Ok-robot: What really matters in integrating open-knowledge models for robotics. arXiv preprint arXiv:2401.12202, 2024. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b33">
+	<analytic>
+		<title level="a" type="main">Structdiffusion: Language-guided creation of physically-valid structures using unseen objects</title>
+		<author>
+			<persName><forename type="first">Weiyu</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yilun</forename><surname>Du</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tucker</forename><surname>Hermans</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Sonia</forename><surname>Chernova</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Chris</forename><surname>Paxton</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">RSS 2023</title>
+		<imprint>
+			<date type="published" when="2023">2023</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Weiyu Liu, Yilun Du, Tucker Hermans, Sonia Chernova, and Chris Paxton. Structdiffusion: Language-guided creation of physically-valid structures using unseen objects. In RSS 2023, 2023. 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b34">
+	<analytic>
+		<title level="a" type="main">Get a grip: Multi-finger grasp evaluation at scale enables robust sim-to-real transfer</title>
+		<author>
+			<persName><forename type="first">Tyler</forename><surname>Ga</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wei</forename><surname>Lum</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Albert</forename><forename type="middle">H</forename><surname>Li</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Preston</forename><surname>Culbertson</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Krishnan</forename><surname>Srinivasan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Aaron</forename><surname>Ames</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Mac</forename><surname>Schwager</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jeannette</forename><surname>Bohg</surname></persName>
+		</author>
+		<ptr target="https://openreview.net/forum" />
+	</analytic>
+	<monogr>
+		<title level="m">8th Annual Conference on Robot Learning</title>
+		<imprint>
+			<date type="published" when="2024">2024. id=1jc2zA5Z6J. 1, 2, 3, 4, 5, 7, 18</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Tyler Ga Wei Lum, Albert H. Li, Preston Culbertson, Krishnan Srinivasan, Aaron Ames, Mac Schwager, and Jeannette Bohg. Get a grip: Multi-finger grasp evaluation at scale enables robust sim-to-real transfer. In 8th Annual Conference on Robot Learning, 2024. URL https://openreview.net/forum?id=1jc2zA5Z6J. 1, 2, 3, 4, 5, 7, 18</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b35">
+	<analytic>
+		<title level="a" type="main">Unified particle physics for real-time applications</title>
+		<author>
+			<persName><forename type="first">Miles</forename><surname>Macklin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Matthias</forename><surname>Müller</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nuttapong</forename><surname>Chentanez</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tae-Yong</forename><surname>Kim</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="j">ACM Transactions on Graphics (TOG)</title>
+		<imprint>
+			<biblScope unit="volume">33</biblScope>
+			<biblScope unit="issue">4</biblScope>
+			<biblScope unit="page">17</biblScope>
+			<date type="published" when="2014">2014</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Miles Macklin, Matthias Müller, Nuttapong Chentanez, and Tae-Yong Kim. Unified particle physics for real-time applications. ACM Transactions on Graphics (TOG), 33(4):1-12, 2014. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b36">
+	<monogr>
+		<title level="m" type="main">Dex-net 3.0: Computing robust robot vacuum suction grasp targets in point clouds using a new analytic model and deep learning</title>
+		<author>
+			<persName><forename type="first">Jeffrey</forename><surname>Mahler</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Matthew</forename><surname>Matl</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Xinyu</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Albert</forename><surname>Li</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">David</forename><surname>Gealy</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ken</forename><surname>Goldberg</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/1709.06670.5" />
+		<imprint>
+			<date type="published" when="2018">2018</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Jeffrey Mahler, Matthew Matl, Xinyu Liu, Albert Li, David Gealy, and Ken Goldberg. Dex-net 3.0: Computing robust robot vacuum suction grasp targets in point clouds using a new analytic model and deep learning, 2018. URL https://arxiv.org/abs/1709.06670. 5</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b37">
+	<monogr>
+		<author>
+			<persName><forename type="first">Viktor</forename><surname>Makoviychuk</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lukasz</forename><surname>Wawrzyniak</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yunrong</forename><surname>Guo</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Michelle</forename><surname>Lu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kier</forename><surname>Storey</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Miles</forename><surname>Macklin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">David</forename><surname>Hoeller</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nikita</forename><surname>Rudin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arthur</forename><surname>Allshire</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2108.10470</idno>
+		<title level="m">Ankur Handa, and Gavriel State. Isaac gym: High performance gpu-based physics simulation for robot learning</title>
+		<imprint>
+			<date type="published" when="2021">2021</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Viktor Makoviychuk, Lukasz Wawrzyniak, Yunrong Guo, Michelle Lu, Kier Storey, Miles Macklin, David Hoeller, Nikita Rudin, Arthur Allshire, Ankur Handa, and Gavriel State. Isaac gym: High performance gpu-based physics simulation for robot learning. arXiv:2108.10470, 2021. 5</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b38">
+	<monogr>
+		<author>
+			<persName><forename type="first">Alexander</forename><surname>Millane</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Helen</forename><surname>Oleynikova</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Emilie</forename><surname>Wirbel</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Remo</forename><surname>Steiner</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Vikram</forename><surname>Ramasamy</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">David</forename><surname>Tingdahl</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Roland</forename><surname>Siegwart</surname></persName>
+		</author>
+		<title level="m">nvblox: Gpu-accelerated incremental signed distance field mapping</title>
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Alexander Millane, Helen Oleynikova, Emilie Wirbel, Remo Steiner, Vikram Ramasamy, David Tingdahl, and Roland Siegwart. nvblox: Gpu-accelerated incremental signed distance field mapping, 2024. 8</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b39">
+	<analytic>
+		<title level="a" type="main">Egad! an evolved grasping analysis dataset for diversity and reproducibility in robotic manipulation</title>
+		<author>
+			<persName><forename type="first">Douglas</forename><surname>Morrison</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Peter</forename><surname>Corke</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jürgen</forename><surname>Leitner</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="j">IEEE Robotics and Automation Letters</title>
+		<imprint>
+			<biblScope unit="volume">5</biblScope>
+			<biblScope unit="issue">3</biblScope>
+			<biblScope unit="page">17</biblScope>
+			<date type="published" when="2020">2020</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Douglas Morrison, Peter Corke, and Jürgen Leitner. Egad! an evolved grasping analysis dataset for diversity and reproducibility in robotic manipulation. IEEE Robotics and Automation Letters, 5(3):4368-4375, 2020. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b40">
+	<analytic>
+		<title level="a" type="main">6-dof graspnet: Variational grasp generation for object manipulation</title>
+		<author>
+			<persName><forename type="first">Arsalan</forename><surname>Mousavian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Clemens</forename><surname>Eppner</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the IEEE/CVF International Conference on Computer Vision</title>
+		<meeting>the IEEE/CVF International Conference on Computer Vision</meeting>
+		<imprint>
+			<date type="published" when="2019">2019. 2, 3, 4, 5, 6, 7, 8, 17</date>
+			<biblScope unit="page">18</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Arsalan Mousavian, Clemens Eppner, and Dieter Fox. 6-dof graspnet: Variational grasp generation for object manipulation. In Proceedings of the IEEE/CVF International Conference on Computer Vision, pages 2901-2910, 2019. 2, 3, 4, 5, 6, 7, 8, 17, 18</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b41">
+	<analytic>
+		<title level="a" type="main">Learning to grasp without seeing</title>
+		<author>
+			<persName><forename type="first">Adithyavairavan</forename><surname>Murali</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yin</forename><surname>Li</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dhiraj</forename><surname>Gandhi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Abhinav</forename><surname>Gupta</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the 2018 International Symposium on Experimental Robotics (ISER)</title>
+		<meeting>the 2018 International Symposium on Experimental Robotics (ISER)</meeting>
+		<imprint>
+			<biblScope unit="page" from="375" to="386" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Adithyavairavan Murali, Yin Li, Dhiraj Gandhi, and Abhinav Gupta. Learning to grasp without seeing. In Proceedings of the 2018 International Symposium on Experimental Robotics (ISER), pages 375-386.</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b42">
+	<monogr>
+		<title/>
+		<author>
+			<persName><surname>Springer</surname></persName>
+		</author>
+		<idno type="DOI">10.1007/978-3-030-33950-0_33</idno>
+		<idno>10.1007/978-3-030-33950-0_33. 1</idno>
+		<ptr target="https://link.springer.com/chapter" />
+		<imprint>
+			<date type="published" when="2018">2018</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Springer, 2018. doi: 10.1007/978-3-030-33950-0_33. URL https://link.springer.com/chapter/ 10.1007/978-3-030-33950-0_33. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b43">
+	<analytic>
+		<title level="a" type="main">Same object, different grasps: Data and semantic knowledge for task-oriented grasping</title>
+		<author>
+			<persName><forename type="first">Adithyavairavan</forename><surname>Murali</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Weiyu</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kenneth</forename><surname>Marino</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Sonia</forename><surname>Chernova</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Abhinav</forename><surname>Gupta</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Conference on Robot Learning</title>
+		<imprint>
+			<date type="published" when="2007">2020a. 1, 2, 3, 7</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Adithyavairavan Murali, Weiyu Liu, Kenneth Marino, Sonia Chernova, and Abhinav Gupta. Same object, different grasps: Data and semantic knowledge for task-oriented grasping. In Conference on Robot Learning, 2020a. 1, 2, 3, 7</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b44">
+	<analytic>
+		<title level="a" type="main">6-dof grasping for target-driven object manipulation in clutter</title>
+		<author>
+			<persName><forename type="first">Adithyavairavan</forename><surname>Murali</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arsalan</forename><surname>Mousavian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Clemens</forename><surname>Eppner</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Chris</forename><surname>Paxton</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">IEEE International Conference on Robotics and Automation (ICRA)</title>
+		<imprint>
+			<date type="published" when="2020">2020b. 1, 2</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Adithyavairavan Murali, Arsalan Mousavian, Clemens Eppner, Chris Paxton, and Dieter Fox. 6-dof grasping for target-driven object manipulation in clutter. In IEEE International Conference on Robotics and Automation (ICRA), 2020b. 1, 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b45">
+	<monogr>
+		<title level="m" type="main">Deep learning approaches to grasp synthesis: A review</title>
+		<author>
+			<persName><forename type="first">Rhys</forename><surname>Newbury</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Morris</forename><surname>Gu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lachlan</forename><surname>Chumbley</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arsalan</forename><surname>Mousavian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Clemens</forename><surname>Eppner</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jürgen</forename><surname>Leitner</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jeannette</forename><surname>Bohg</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Antonio</forename><surname>Morales</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tamim</forename><surname>Asfour</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Danica</forename><surname>Kragic</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Akansel</forename><surname>Cosgun</surname></persName>
+		</author>
+		<imprint>
+			<date type="published" when="2022">2022</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Rhys Newbury, Morris Gu, Lachlan Chumbley, Arsalan Mousavian, Clemens Eppner, Jürgen Leitner, Jeannette Bohg, Antonio Morales, Tamim Asfour, Danica Kragic, Dieter Fox, and Akansel Cosgun. Deep learning approaches to grasp synthesis: A review, 2022. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b46">
+	<monogr>
+		<title level="m" type="main">Nvidia isaac sim: Robotics simulation and synthetic data</title>
+		<author>
+			<persName><surname>Nvidia</surname></persName>
+		</author>
+		<ptr target="https://developer.nvidia.com/isaac-sim.17" />
+		<imprint>
+			<date type="published" when="2023">2023</date>
+			<biblScope unit="page">19</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">NVIDIA. Nvidia isaac sim: Robotics simulation and synthetic data, 2023. URL https://developer.nvidia. com/isaac-sim. 17, 19</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b47">
+	<analytic>
+		<title level="a" type="main">Classical grasp quality evaluation: New algorithms and theory</title>
+		<author>
+			<persName><forename type="first">T</forename><surname>Florian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Danica</forename><surname>Pokorny</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Kragic</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">2013 IEEE/RSJ International Conference on Intelligent Robots and Systems</title>
+		<imprint>
+			<publisher>IEEE</publisher>
+			<date type="published" when="2013">2013</date>
+			<biblScope unit="page">17</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Florian T Pokorny and Danica Kragic. Classical grasp quality evaluation: New algorithms and theory. In 2013 IEEE/RSJ International Conference on Intelligent Robots and Systems, pages 3493-3500. IEEE, 2013. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b48">
+	<analytic>
+		<title level="a" type="main">Pointnet++: Deep hierarchical feature learning on point sets in a metric space</title>
+		<author>
+			<persName><forename type="first">Li</forename><surname>Charles R Qi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Hao</forename><surname>Yi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Leonidas</forename><forename type="middle">J</forename><surname>Su</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Guibas</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="j">Neural Information Processing Systems (NeurIPS)</title>
+		<imprint>
+			<date type="published" when="2017">2017. 3, 8, 18, 19</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Charles R Qi, Li Yi, Hao Su, and Leonidas J Guibas. Pointnet++: Deep hierarchical feature learning on point sets in a metric space. Neural Information Processing Systems (NeurIPS), 2017. 3, 8, 18, 19</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b49">
+	<monogr>
+		<author>
+			<persName><forename type="first">Nikhila</forename><surname>Ravi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Valentin</forename><surname>Gabeur</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yuan-Ting</forename><surname>Hu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ronghang</forename><surname>Hu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Chaitanya</forename><surname>Ryali</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tengyu</forename><surname>Ma</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Haitham</forename><surname>Khedr</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Roman</forename><surname>Rädle</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Chloe</forename><surname>Rolland</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Laura</forename><surname>Gustafson</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Eric</forename><surname>Mintun</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Junting</forename><surname>Pan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kalyan</forename><surname>Vasudev Alwala</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nicolas</forename><surname>Carion</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Chao-Yuan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ross</forename><surname>Wu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Piotr</forename><surname>Girshick</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Christoph</forename><surname>Dollár</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Feichtenhofer</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Sam</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2408.00714</idno>
+		<ptr target="https://arxiv.org/abs/2408.00714.2" />
+		<title level="m">Segment anything in images and videos</title>
+		<imprint>
+			<date type="published" when="2024">2024</date>
+			<biblScope unit="volume">2</biblScope>
+			<biblScope unit="page">20</biblScope>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Nikhila Ravi, Valentin Gabeur, Yuan-Ting Hu, Ronghang Hu, Chaitanya Ryali, Tengyu Ma, Haitham Khedr, Roman Rädle, Chloe Rolland, Laura Gustafson, Eric Mintun, Junting Pan, Kalyan Vasudev Alwala, Nicolas Carion, Chao-Yuan Wu, Ross Girshick, Piotr Dollár, and Christoph Feichtenhofer. Sam 2: Segment anything in images and videos. arXiv preprint arXiv:2408.00714, 2024. URL https://arxiv.org/abs/2408.00714. 2, 8, 20</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b50">
+	<analytic>
+		<title level="a" type="main">Semantically-enriched 3d models for common-sense knowledge</title>
+		<author>
+			<persName><forename type="first">Manolis</forename><surname>Savva</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Angel</forename><forename type="middle">X</forename><surname>Chang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Pat</forename><surname>Hanrahan</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition Workshops</title>
+		<meeting>the IEEE Conference on Computer Vision and Pattern Recognition Workshops</meeting>
+		<imprint>
+			<date type="published" when="2015">2015</date>
+			<biblScope unit="volume">5</biblScope>
+			<biblScope unit="page">18</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Manolis Savva, Angel X Chang, and Pat Hanrahan. Semantically-enriched 3d models for common-sense knowledge. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition Workshops, pages 24-31, 2015. 5, 18</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b51">
+	<analytic>
+		<title level="a" type="main">Unigrasp: Learning a unified model to grasp with multifingered robotic hands</title>
+		<author>
+			<persName><forename type="first">Lin</forename><surname>Shao</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Fabio</forename><surname>Ferreira</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Mikael</forename><surname>Jorda</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Varun</forename><surname>Nambiar</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jianlan</forename><surname>Luo</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Eugen</forename><surname>Solowjow</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Juan</forename><surname>Aparicio Ojea</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Oussama</forename><surname>Khatib</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jeannette</forename><surname>Bohg</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="j">IEEE Robotics and Automation Letters</title>
+		<imprint>
+			<biblScope unit="volume">5</biblScope>
+			<biblScope unit="issue">2</biblScope>
+			<biblScope unit="page">17</biblScope>
+			<date type="published" when="2020">2020</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Lin Shao, Fabio Ferreira, Mikael Jorda, Varun Nambiar, Jianlan Luo, Eugen Solowjow, Juan Aparicio Ojea, Oussama Khatib, and Jeannette Bohg. Unigrasp: Learning a unified model to grasp with multifingered robotic hands. IEEE Robotics and Automation Letters, 5(2):2286-2293, 2020. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b52">
+	<analytic>
+		<title level="a" type="main">Implicit grasp diffusion: Bridging the gap between dense prediction and sampling-based grasping</title>
+		<author>
+			<persName><forename type="first">Pinhao</forename><surname>Song</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Pengteng</forename><surname>Li</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Renaud</forename><surname>Detry</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Conference on Robot Learning</title>
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Pinhao Song, Pengteng Li, and Renaud Detry. Implicit grasp diffusion: Bridging the gap between dense prediction and sampling-based grasping. In Conference on Robot Learning, 2024. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b53">
+	<analytic>
+		<title level="a" type="main">Generative modeling by estimating gradients of the data distribution</title>
+		<author>
+			<persName><forename type="first">Yang</forename><surname>Song</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Stefano</forename><surname>Ermon</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Advances in Neural Information Processing Systems</title>
+		<imprint>
+			<date type="published" when="2005">2019. 3, 5</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Yang Song and Stefano Ermon. Generative modeling by estimating gradients of the data distribution. In Advances in Neural Information Processing Systems, 2019. 3, 5</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b54">
+	<analytic>
+		<title level="a" type="main">Score based generative modeling through stochastic differential equations</title>
+		<author>
+			<persName><forename type="first">Yang</forename><surname>Song</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jascha</forename><surname>Sohl-Dickstein</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Diederik</forename><surname>Kingma</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Abhishek</forename><surname>Kumar</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Stefano</forename><surname>Ermon</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ben</forename><surname>Poole</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/pdf/2011.13456.3" />
+	</analytic>
+	<monogr>
+		<title level="m">International Conference on Learning Representations (ICLR)</title>
+		<imprint>
+			<date type="published" when="2021">2021</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Yang Song, Jascha Sohl-Dickstein, Diederik Kingma, Abhishek Kumar, Stefano Ermon, and Ben Poole. Score based generative modeling through stochastic differential equations. International Conference on Learning Representations (ICLR), 2021. URL https://arxiv.org/pdf/2011.13456. 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b55">
+	<monogr>
+		<title level="m" type="main">curobo: Parallelized collision-free minimum-jerk robot motion generation</title>
+		<author>
+			<persName><forename type="first">Balakumar</forename><surname>Sundaralingam</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Siva</forename><surname>Kumar Sastry</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Adam</forename><surname>Hari</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Caelan</forename><surname>Fishman</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Karl</forename><surname>Garrett</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Valts</forename><surname>Van Wyk</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Alexander</forename><surname>Blukis</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Helen</forename><surname>Millane</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ankur</forename><surname>Oleynikova</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Fabio</forename><surname>Handa</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nathan</forename><surname>Ramos</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Ratliff</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Fox</surname></persName>
+		</author>
+		<imprint>
+			<date type="published" when="2023">2023</date>
+			<biblScope unit="volume">8</biblScope>
+			<biblScope unit="page">9</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Balakumar Sundaralingam, Siva Kumar Sastry Hari, Adam Fishman, Caelan Garrett, Karl Van Wyk, Valts Blukis, Alexander Millane, Helen Oleynikova, Ankur Handa, Fabio Ramos, Nathan Ratliff, and Dieter Fox. curobo: Parallelized collision-free minimum-jerk robot motion generation, 2023. 7, 8, 9</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b56">
+	<analytic>
+		<title level="a" type="main">Contact-graspnet: Efficient 6-dof grasp generation in cluttered scenes</title>
+		<author>
+			<persName><forename type="first">Martin</forename><surname>Sundermeyer</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arsalan</forename><surname>Mousavian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Rudolph</forename><surname>Triebel</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">2021 IEEE International Conference on Robotics and Automation (ICRA)</title>
+		<imprint>
+			<date type="published" when="2021">2021. 2, 5, 6, 7, 8, 15</date>
+			<biblScope unit="volume">17</biblScope>
+			<biblScope unit="page">19</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Martin Sundermeyer, Arsalan Mousavian, Rudolph Triebel, and Dieter Fox. Contact-graspnet: Efficient 6-dof grasp generation in cluttered scenes. In 2021 IEEE International Conference on Robotics and Automation (ICRA), pages 13438-13444. IEEE, 2021. 2, 5, 6, 7, 8, 15, 17, 19</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b57">
+	<analytic>
+		<title level="a" type="main">Graspgpt: Leveraging semantic knowledge from a large language model for task-oriented grasping</title>
+		<author>
+			<persName><forename type="first">Chao</forename><surname>Tang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dehao</forename><surname>Huang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wenqi</forename><surname>Ge</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Weiyu</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Hong</forename><surname>Zhang</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="j">IEEE Robotics and Automation Letters</title>
+		<imprint>
+			<biblScope unit="issue">1</biblScope>
+			<date type="published" when="2023">2023</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Chao Tang, Dehao Huang, Wenqi Ge, Weiyu Liu, and Hong Zhang. Graspgpt: Leveraging semantic knowledge from a large language model for task-oriented grasping. IEEE Robotics and Automation Letters, 2023. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b58">
+	<monogr>
+		<title level="m" type="main">Foundationgrasp: Generalizable task-oriented grasping with foundation models</title>
+		<author>
+			<persName><forename type="first">Chao</forename><surname>Tang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dehao</forename><surname>Huang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wenlong</forename><surname>Dong</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ruinian</forename><surname>Xu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Hong</forename><surname>Zhang</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2404.10399.2" />
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Chao Tang, Dehao Huang, Wenlong Dong, Ruinian Xu, and Hong Zhang. Foundationgrasp: Generalizable task-oriented grasping with foundation models, 2024. URL https://arxiv.org/abs/2404.10399. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b59">
+	<monogr>
+		<title level="m" type="main">Domain randomization and generative models for robotic grasping</title>
+		<author>
+			<persName><forename type="first">Josh</forename><surname>Tobin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lukas</forename><surname>Biewald</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Rocky</forename><surname>Duan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Marcin</forename><surname>Andrychowicz</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ankur</forename><surname>Handa</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Vikash</forename><surname>Kumar</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Bob</forename><surname>Mcgrew</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Alex</forename><surname>Ray</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jonas</forename><surname>Schneider</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Peter</forename><surname>Welinder</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wojciech</forename><surname>Zaremba</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Pieter</forename><surname>Abbeel</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/pdf/1710.06425v2.2" />
+		<imprint>
+			<date type="published" when="2018">2018</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Josh Tobin, Lukas Biewald, Rocky Duan, Marcin Andrychowicz, Ankur Handa, Vikash Kumar, Bob McGrew, Alex Ray, Jonas Schneider, Peter Welinder, Wojciech Zaremba, and Pieter Abbeel. Domain randomization and generative models for robotic grasping. 2018. URL https://arxiv.org/pdf/1710.06425v2. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b60">
+	<monogr>
+		<title level="m" type="main">Fast-grasp&apos;d: Dexterous multi-finger grasp generation through differentiable simulation</title>
+		<author>
+			<persName><forename type="first">Dylan</forename><surname>Turpin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tao</forename><surname>Zhong</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Shutong</forename><surname>Zhang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Guanglei</forename><surname>Zhu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jingzhou</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ritvik</forename><surname>Singh</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Eric</forename><surname>Heiden</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Miles</forename><surname>Macklin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Stavros</forename><surname>Tsogkas</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Sven</forename><surname>Dickinson</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:2306.08132</idno>
+		<imprint>
+			<date type="published" when="2023">2023</date>
+			<biblScope unit="page">17</biblScope>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv preprint</note>
+	<note type="raw_reference">Dylan Turpin, Tao Zhong, Shutong Zhang, Guanglei Zhu, Jingzhou Liu, Ritvik Singh, Eric Heiden, Miles Macklin, Stavros Tsogkas, Sven Dickinson, et al. Fast-grasp&apos;d: Dexterous multi-finger grasp generation through differentiable simulation. arXiv preprint arXiv:2306.08132, 2023. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b61">
+	<analytic>
+		<title level="a" type="main">Se(3)-diffusionfields: Learning smooth cost functions for joint grasp and motion optimization through diffusion</title>
+		<author>
+			<persName><forename type="first">Julen</forename><surname>Urain</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Niklas</forename><surname>Funk</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jan</forename><surname>Peters</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Georgia</forename><surname>Chalvatzaki</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">IEEE International Conference on Robotics and Automation (ICRA)</title>
+		<imprint>
+			<date type="published" when="2023">2023. 2, 3, 5, 6, 7, 8, 15</date>
+			<biblScope unit="volume">17</biblScope>
+			<biblScope unit="page">21</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Julen Urain, Niklas Funk, Jan Peters, and Georgia Chalvatzaki. Se(3)-diffusionfields: Learning smooth cost functions for joint grasp and motion optimization through diffusion. IEEE International Conference on Robotics and Automation (ICRA), 2023. 2, 3, 5, 6, 7, 8, 15, 17, 19, 21</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b62">
+	<analytic>
+		<title level="a" type="main">Dexgraspnet: A large-scale robotic dexterous grasp dataset for general objects based on simulation</title>
+		<author>
+			<persName><forename type="first">Ruicheng</forename><surname>Wang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jialiang</forename><surname>Zhang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jiayi</forename><surname>Chen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yinzhen</forename><surname>Xu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Puhao</forename><surname>Li</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tengyu</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">He</forename><surname>Wang</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">2023 IEEE International Conference on Robotics and Automation (ICRA)</title>
+		<imprint>
+			<publisher>IEEE</publisher>
+			<date type="published" when="2023">2023</date>
+			<biblScope unit="page">17</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Ruicheng Wang, Jialiang Zhang, Jiayi Chen, Yinzhen Xu, Puhao Li, Tengyu Liu, and He Wang. Dexgraspnet: A large-scale robotic dexterous grasp dataset for general objects based on simulation. In 2023 IEEE International Conference on Robotics and Automation (ICRA), pages 11359-11366. IEEE, 2023. 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b63">
+	<monogr>
+		<author>
+			<persName><forename type="first">Bowen</forename><surname>Wen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Matthew</forename><surname>Trepte</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Joseph</forename><surname>Aribido</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jan</forename><surname>Kautz</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Orazio</forename><surname>Gallo</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Stan</forename><surname>Birchfield</surname></persName>
+		</author>
+		<idno>arXiv, 2025. 8</idno>
+		<title level="m">Foundationstereo: Zero-shot stereo matching</title>
+		<imprint/>
+	</monogr>
+	<note type="raw_reference">Bowen Wen, Matthew Trepte, Joseph Aribido, Jan Kautz, Orazio Gallo, and Stan Birchfield. Foundationstereo: Zero-shot stereo matching. arXiv, 2025. 8</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b64">
+	<analytic>
+		<title level="a" type="main">Dexdiffuser: Generating dexterous grasps with diffusion models</title>
+		<author>
+			<persName><forename type="first">Zehang</forename><surname>Weng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Haofei</forename><surname>Lu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Danica</forename><surname>Kragic</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jens</forename><surname>Lundell</surname></persName>
+		</author>
+		<idno type="DOI">10.1109/LRA.2024.3498776.2</idno>
+	</analytic>
+	<monogr>
+		<title level="j">IEEE Robotics and Automation Letters</title>
+		<imprint>
+			<biblScope unit="volume">9</biblScope>
+			<biblScope unit="issue">12</biblScope>
+			<biblScope unit="page" from="11834" to="11840" />
+			<date type="published" when="2006">2024. 3, 4, 5, 6</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Zehang Weng, Haofei Lu, Danica Kragic, and Jens Lundell. Dexdiffuser: Generating dexterous grasps with diffusion models. IEEE Robotics and Automation Letters, 9(12):11834-11840, 2024. doi: 10.1109/LRA.2024. 3498776. 2, 3, 4, 5, 6</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b65">
+	<monogr>
+		<title level="m" type="main">Point transformer v2: Grouped vector attention and partition-based pooling</title>
+		<author>
+			<persName><forename type="first">Xiaoyang</forename><surname>Wu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yixing</forename><surname>Lao</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Li</forename><surname>Jiang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Xihui</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Hengshuang</forename><surname>Zhao</surname></persName>
+		</author>
+		<editor>NeurIPS</editor>
+		<imprint>
+			<date type="published" when="2022">2022</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Xiaoyang Wu, Yixing Lao, Li Jiang, Xihui Liu, and Hengshuang Zhao. Point transformer v2: Grouped vector attention and partition-based pooling. In NeurIPS, 2022. 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b66">
+	<analytic>
+		<title level="a" type="main">Point transformer v3: Simpler, faster, stronger</title>
+		<author>
+			<persName><forename type="first">Xiaoyang</forename><surname>Wu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Li</forename><surname>Jiang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Peng-Shuai</forename><surname>Wang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Zhijian</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Xihui</forename><surname>Liu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yu</forename><surname>Qiao</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wanli</forename><surname>Ouyang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tong</forename><surname>He</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Hengshuang</forename><surname>Zhao</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">CVPR</title>
+		<imprint>
+			<date type="published" when="2024">2024. 3, 8, 19</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Xiaoyang Wu, Li Jiang, Peng-Shuai Wang, Zhijian Liu, Xihui Liu, Yu Qiao, Wanli Ouyang, Tong He, and Hengshuang Zhao. Point transformer v3: Simpler, faster, stronger. In CVPR, 2024. 3, 8, 19</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b67">
+	<analytic>
+		<title level="a" type="main">Learning generalizable dexterous manipulation from human grasp affordance</title>
+		<author>
+			<persName><forename type="first">Yueh-Hua</forename><surname>Wu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jiashun</forename><surname>Wang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Xiaolong</forename><surname>Wang</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">Conference on Robot Learning</title>
+		<imprint>
+			<date type="published" when="2023">2023</date>
+			<biblScope unit="page" from="618" to="629" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Yueh-Hua Wu, Jiashun Wang, and Xiaolong Wang. Learning generalizable dexterous manipulation from human grasp affordance. In Conference on Robot Learning, pages 618-629. PMLR, 2023. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b68">
+	<monogr>
+		<title level="m" type="main">Rethinking 6-dof grasp detection: A flexible framework for high-quality grasping</title>
+		<author>
+			<persName><forename type="first">Pengwei</forename><surname>Xie</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Siang</forename><surname>Chen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wei</forename><surname>Tang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dingchang</forename><surname>Hu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Wenming</forename><surname>Yang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Guijin</forename><surname>Wang</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2403.15054.2" />
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Pengwei Xie, Siang Chen, Wei Tang, Dingchang Hu, Wenming Yang, and Guijin Wang. Rethinking 6-dof grasp detection: A flexible framework for high-quality grasping, 2024. URL https://arxiv.org/abs/2403. 15054. 2</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b69">
+	<analytic>
+		<title level="a" type="main">Adagrasp: Learning an adaptive gripper-aware grasping policy</title>
+		<author>
+			<persName><forename type="first">Zhenjia</forename><surname>Xu</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Beichun</forename><surname>Qi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Shubham</forename><surname>Agrawal</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Shuran</forename><surname>Song</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">2021 IEEE International Conference on Robotics and Automation (ICRA)</title>
+		<imprint>
+			<date type="published" when="2021">2021</date>
+			<biblScope unit="page" from="4620" to="4626" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Zhenjia Xu, Beichun Qi, Shubham Agrawal, and Shuran Song. Adagrasp: Learning an adaptive gripper-aware grasping policy. In 2021 IEEE International Conference on Robotics and Automation (ICRA), pages 4620-4626. IEEE, 2021. 1</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b70">
+	<analytic>
+		<title level="a" type="main">M2t2: Multi-task masked transformer for object-centric pick and place</title>
+		<author>
+			<persName><forename type="first">Wentao</forename><surname>Yuan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Adithyavairavan</forename><surname>Murali</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arsalan</forename><surname>Mousavian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dieter</forename><surname>Fox</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">7th Annual Conference on Robot Learning</title>
+		<imprint>
+			<date type="published" when="2023">2023. 2, 5, 6, 7, 8, 9, 15</date>
+			<biblScope unit="volume">16</biblScope>
+			<biblScope unit="page">17</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Wentao Yuan, Adithyavairavan Murali, Arsalan Mousavian, and Dieter Fox. M2t2: Multi-task masked trans- former for object-centric pick and place. In 7th Annual Conference on Robot Learning, 2023. 2, 5, 6, 7, 8, 9, 15, 16, 17</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b71">
+	<monogr>
+		<title level="m" type="main">Diffgrasp: Whole-body grasping synthesis guided by object motion using a diffusion model</title>
+		<author>
+			<persName><forename type="first">Yonghao</forename><surname>Zhang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Qiang</forename><surname>He</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yanguang</forename><surname>Wan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yinda</forename><surname>Zhang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Xiaoming</forename><surname>Deng</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Cuixia</forename><surname>Ma</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Hongan</forename><surname>Wang</surname></persName>
+		</author>
+		<ptr target="https://arxiv.org/abs/2412.20657.3" />
+		<imprint>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Yonghao Zhang, Qiang He, Yanguang Wan, Yinda Zhang, Xiaoming Deng, Cuixia Ma, and Hongan Wang. Diffgrasp: Whole-body grasping synthesis guided by object motion using a diffusion model, 2024. URL https://arxiv.org/abs/2412.20657. 3</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b72">
+	<monogr>
+		<author>
+			<persName><forename type="first">Qian-Yi</forename><surname>Zhou</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jaesik</forename><surname>Park</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Vladlen</forename><surname>Koltun</surname></persName>
+		</author>
+		<idno type="arXiv">arXiv:1801.09847</idno>
+		<title level="m">Open3D: A modern library for 3D data processing</title>
+		<imprint>
+			<date type="published" when="2018">2018</date>
+			<biblScope unit="volume">18</biblScope>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Qian-Yi Zhou, Jaesik Park, and Vladlen Koltun. Open3D: A modern library for 3D data processing. arXiv:1801.09847, 2018. 18</note>
+</biblStruct>
+
+<biblStruct status="extracted" xml:id="b73">
+	<analytic>
+		<title level="a" type="main">On the continuity of rotation representations in neural networks</title>
+		<author>
+			<persName><forename type="first">Yi</forename><surname>Zhou</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Connelly</forename><surname>Barnes</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lu</forename><surname>Jingwan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yang</forename><surname>Jimei</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Li</forename><surname>Hao</surname></persName>
+		</author>
+	</analytic>
+	<monogr>
+		<title level="m">The IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</title>
+		<imprint>
+			<date type="published" when="2019-06">June 2019. 19</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Yi Zhou, Connelly Barnes, Lu Jingwan, Yang Jimei, and Li Hao. On the continuity of rotation representations in neural networks. In The IEEE Conference on Computer Vision and Pattern Recognition (CVPR), June 2019. 19</note>
+</biblStruct>
+
+				</listBibl>
+			</div>
+		</back>
+	</text>
+</TEI>
