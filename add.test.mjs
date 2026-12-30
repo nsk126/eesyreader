@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { merge, importPdf, readGraph } from './add.mjs';
+import { merge, importPdf, readGraph, writeGraph } from './add.mjs';
 
 // Shapes as parseTei (tei.mjs) and the CLI produce them.
 const ref = (id, o) => ({ id, title: null, authors: [], year: null, venue: null, arxiv: null, doi: null, raw: null, contexts: [], ...o });
@@ -103,4 +103,18 @@ test('read_graph_only_defaults_when_missing', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'eesy-'));
   assert.deepEqual(await readGraph(join(dir, 'graph.json')), { papers: {}, cites: [] });
   await assert.rejects(readGraph(dir)); // unreadable (a folder here; a locked file in real life) must not become an empty graph
+});
+
+test('old_root_graph_carries_forward_into_library', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eesy-')), lib = join(dir, 'library'), old = join(dir, 'graph.json');
+  const oldText = JSON.stringify(merge(empty(), paper({ arxiv: '1111.11111', title: 'Old' }), []));
+  writeFileSync(old, oldText);
+  const g = await readGraph(join(lib, 'graph.json'), old); // no library/ yet: start from the old root graph
+  assert.equal(g.papers['arxiv:1111.11111'].title, 'Old');
+  await writeGraph(merge(g, paper({ arxiv: '2222.22222', title: 'New' }), []), lib);
+  assert.equal(readFileSync(old, 'utf8'), oldText, 'the old file is left alone');
+  assert.deepEqual(readdirSync(lib).sort(), ['graph.js', 'graph.json'], 'no temp files left behind');
+  assert.equal(readFileSync(join(lib, 'graph.js'), 'utf8'), `const GRAPH = ${JSON.stringify(g)};\n`);
+  writeFileSync(old, '{"papers":{},"cites":[]}');
+  assert.deepEqual(Object.keys((await readGraph(join(lib, 'graph.json'), old)).papers).sort(), ['arxiv:1111.11111', 'arxiv:2222.22222'], 'library/ wins once it exists');
 });

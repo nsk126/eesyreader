@@ -1,7 +1,7 @@
 # eesyreader desktop reader
 
 A Tauri 2 window with the papers in the repo's `papers/` folder on the left and a PDF reader on the right.
-Titles come from the repo's `graph.json` when the paper is in it, otherwise the file name is shown.
+Titles come from the repo's `library/graph.json` when the paper is in it, otherwise the file name is shown.
 
 Needs Node 24+ and Rust (on Windows, also the VS Build Tools with C++; on macOS, the Xcode command line tools).
 

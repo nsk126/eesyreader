@@ -2,9 +2,9 @@ mod papers;
 
 use std::path::Path;
 
-// shortcut: fixed to the repo's papers/ and graph.json (dev setup); becomes a user-chosen library folder with file import.
+// shortcut: fixed to the repo's papers/ and library/graph.json (dev setup); becomes a user-chosen library folder with file import.
 const PAPERS_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../papers");
-const GRAPH_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../graph.json");
+const GRAPH_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../library/graph.json");
 
 #[tauri::command]
 fn list_papers() -> Vec<papers::Paper> {

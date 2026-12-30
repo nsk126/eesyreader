@@ -24,16 +24,26 @@ node add.mjs 2507.13097 2511.07820               # several at once
 An arXiv paper's PDF is downloaded to `papers/<arxiv id>.pdf` (unless it's already there); a local PDF is copied into
 `papers/` under its own name, and never overwrites a different file of the same name. GROBID then reads the PDF's
 title, authors, reference list and the sentences that cite each reference, and everything is merged into
-`graph.json`. Re-adding a paper refreshes it. GROBID's online lookups are off, so nothing leaves the machine; arXiv
+`library/graph.json`. Re-adding a paper refreshes it. GROBID's online lookups are off, so nothing leaves the machine; arXiv
 is only contacted to download PDFs.
 
 ## See the graph
 
 Open `graph.html` in a browser (it loads d3 from a CDN, so it needs internet). Blue = in the library, orange = cited by
 2+ library papers, gray = cited by one. Hover for details and the citing sentences; click to open the paper on arXiv
-or by its DOI. `add.mjs` rewrites `graph.js` (the same data as `graph.json`, as a script the page can load from disk).
+or by its DOI. `add.mjs` rewrites `library/graph.js` (the same data as `library/graph.json`, as a script the page can
+load from disk).
 
-## graph.json
+`library/` and `papers/` are your own library and are not kept in git. A fresh clone starts empty; the page says so
+until you add a paper.
+
+**If you cloned before the graph moved to `library/`:** your `graph.json` and `graph.js` sit in the repo root, where
+older commits tracked them, so git may overwrite or delete them when you pull or switch branches. Before pulling, copy
+both into a new `library/` folder (git has never tracked that path, so it leaves it alone). If you forget and they
+survive, `add.mjs` still starts from a root `graph.json` when `library/` has none, so adding a paper carries the old
+library over; the root copies are never deleted for you.
+
+## library/graph.json
 
 ```
 papers: { <key>: { title, year, venue, authors[], arxiv, doi, have } }
