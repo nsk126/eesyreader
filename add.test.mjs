@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { merge, importPdf, readGraph, writeGraph } from './add.mjs';
@@ -117,4 +117,11 @@ test('old_root_graph_carries_forward_into_library', async () => {
   assert.equal(readFileSync(join(lib, 'graph.js'), 'utf8'), `const GRAPH = ${JSON.stringify(g)};\n`);
   writeFileSync(old, '{"papers":{},"cites":[]}');
   assert.deepEqual(Object.keys((await readGraph(join(lib, 'graph.json'), old)).papers).sort(), ['arxiv:1111.11111', 'arxiv:2222.22222'], 'library/ wins once it exists');
+});
+
+test('failed_write_leaves_no_temp_files', async () => {
+  const lib = mkdtempSync(join(tmpdir(), 'eesy-'));
+  mkdirSync(join(lib, 'graph.js')); // a folder where graph.js should go: the swap-in fails
+  await assert.rejects(writeGraph(empty(), lib));
+  assert.deepEqual(readdirSync(lib).filter(f => f.endsWith('.tmp')), []);
 });

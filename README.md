@@ -43,6 +43,9 @@ both into a new `library/` folder (git has never tracked that path, so it leaves
 survive, `add.mjs` still starts from a root `graph.json` when `library/` has none, so adding a paper carries the old
 library over; the root copies are never deleted for you.
 
+If you check out a commit from before that move, git no longer ignores `library/` there: don't run `git clean` or
+`git add -A` until you are back on a current commit, or the first deletes your library and the second stages it.
+
 ## library/graph.json
 
 ```
