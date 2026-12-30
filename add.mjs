@@ -1,6 +1,6 @@
 // Add papers to the reading graph: node add.mjs <arXiv id | arXiv URL | path/to/file.pdf> ...
 // References and citing sentences come from GROBID parsing each PDF locally (see README).
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,10 @@ import { parseTei } from './tei.mjs';
 
 const GROBID = 'http://localhost:8070';
 const PAPERS = fileURLToPath(new URL('papers/', import.meta.url));
-const GRAPH = new URL('graph.json', import.meta.url);
+// The graph lives in library/, a path git has never tracked, so no checkout or pull can overwrite or delete it.
+const LIBRARY = fileURLToPath(new URL('library/', import.meta.url));
+const GRAPH = join(LIBRARY, 'graph.json');
+const OLD_GRAPH = fileURLToPath(new URL('graph.json', import.meta.url)); // where it was before library/
 export const normTitle = t => (t ?? '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const keyOf = p => p.arxiv ? `arxiv:${p.arxiv}` : p.doi ? `doi:${p.doi}` : `title:${normTitle(p.title)}`;
 const NODE_FIELDS = ['title', 'year', 'venue', 'authors', 'arxiv', 'doi'];
@@ -67,7 +70,24 @@ export async function importPdf(src, dir = PAPERS) {
   return name;
 }
 
-export const readGraph = async (url = GRAPH) => JSON.parse(await readFile(url, 'utf8').catch(e => { if (e.code === 'ENOENT') return '{"papers":{},"cites":[]}'; throw e; })); // only a missing file means a new graph
+/** The graph in `file`; if there is none yet, the one in `old` (a clone from before library/), which is left in place. */
+export async function readGraph(file = GRAPH, old = file === GRAPH ? OLD_GRAPH : null) {
+  for (const f of [file, old]) {
+    if (!f) continue;
+    try { return JSON.parse(await readFile(f, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; } // only a missing file means a new graph
+  }
+  return { papers: {}, cites: [] };
+}
+
+/** Write graph.json and graph.js into `dir`, each to a temp file first: a crash mid-write leaves the old file whole. */
+export async function writeGraph(graph, dir = LIBRARY) {
+  await mkdir(dir, { recursive: true });
+  // graph.html loads graph.js as a script, because browsers block fetch() of local files.
+  for (const [name, text] of [['graph.json', JSON.stringify(graph, null, 1)], ['graph.js', `const GRAPH = ${JSON.stringify(graph)};\n`]]) {
+    await writeFile(join(dir, `${name}.tmp`), text);
+    await rename(join(dir, `${name}.tmp`), join(dir, name));
+  }
+}
 
 async function grobid(file) {
   const form = new FormData();
@@ -114,9 +134,7 @@ if (import.meta.main) {
   const graph = await readGraph();
   for (const arg of args) {
     try { await add(arg, graph); } catch (e) { console.error(`Skipped ${arg}: ${e.message}`); process.exitCode = 1; continue; }
-    await writeFile(GRAPH, JSON.stringify(graph, null, 1));
-    // graph.html loads this as a script, because browsers block fetch() of local files.
-    await writeFile(new URL('graph.js', import.meta.url), `const GRAPH = ${JSON.stringify(graph)};\n`);
+    await writeGraph(graph);
   }
   const papers = Object.values(graph.papers);
   console.log(`Graph: ${papers.length} papers (${papers.filter(p => p.have).length} in library), ${graph.cites.length} citations.`);

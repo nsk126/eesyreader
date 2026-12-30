@@ -1,4 +1,3 @@
 /papers/
 node_modules/
-/graph.json
-/graph.js
+/library/
