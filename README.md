@@ -33,6 +33,9 @@ Open `graph.html` in a browser (it loads d3 from a CDN, so it needs internet). B
 2+ library papers, gray = cited by one. Hover for details and the citing sentences; click to open the paper on arXiv
 or by its DOI. `add.mjs` rewrites `graph.js` (the same data as `graph.json`, as a script the page can load from disk).
 
+`graph.json`, `graph.js` and `papers/` are your own library and are not kept in git. A fresh clone starts empty;
+the page says so until you add a paper.
+
 ## graph.json
 
 ```
