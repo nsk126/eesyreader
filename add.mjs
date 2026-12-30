@@ -1,6 +1,6 @@
 // Add papers to the reading graph: node add.mjs <arXiv id | arXiv URL | path/to/file.pdf> ...
 // References and citing sentences come from GROBID parsing each PDF locally (see README).
-import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,9 +83,14 @@ export async function readGraph(file = GRAPH, old = file === GRAPH ? OLD_GRAPH :
 export async function writeGraph(graph, dir = LIBRARY) {
   await mkdir(dir, { recursive: true });
   // graph.html loads graph.js as a script, because browsers block fetch() of local files.
-  for (const [name, text] of [['graph.json', JSON.stringify(graph, null, 1)], ['graph.js', `const GRAPH = ${JSON.stringify(graph)};\n`]]) {
-    await writeFile(join(dir, `${name}.tmp`), text);
-    await rename(join(dir, `${name}.tmp`), join(dir, name));
+  const files = [['graph.json', JSON.stringify(graph, null, 1)], ['graph.js', `const GRAPH = ${JSON.stringify(graph)};\n`]];
+  const tmp = name => join(dir, `${name}.tmp`);
+  try {
+    for (const [name, text] of files) await writeFile(tmp(name), text); // both written before either is swapped in
+    for (const [name] of files) await rename(tmp(name), join(dir, name));
+  } catch (e) {
+    for (const [name] of files) await rm(tmp(name), { force: true }); // a failed write leaves no temp files behind
+    throw e;
   }
 }
 
