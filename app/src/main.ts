@@ -24,8 +24,11 @@ async function showPapers() {
       Object.assign(document.createElement("span"), { className: "file", textContent: p.file }),
     );
     button.onclick = () => {
-      list.querySelector(".active")?.classList.remove("active");
+      const was = list.querySelector(".active");
+      was?.classList.remove("active");
+      was?.removeAttribute("aria-current");
       button.classList.add("active");
+      button.setAttribute("aria-current", "true");
       open(p.file);
     };
     const li = document.createElement("li");
@@ -53,11 +56,13 @@ async function open(file: string) {
 }
 
 /** Every page, one canvas each, fit to the reader's width and sharp at the screen's pixel ratio. */
-async function render(id: number) {
+async function render(id: number, keepPosition = false) {
   const current = doc!;
-  const width = reader.clientWidth - 48; // matches #reader's 24px side padding
+  const at = keepPosition && reader.scrollHeight ? reader.scrollTop / reader.scrollHeight : 0;
+  const width = Math.max(200, reader.clientWidth - 48); // 48 = #reader's 24px side padding; never below 200 in a tiny window
   const dpr = window.devicePixelRatio || 1;
-  reader.replaceChildren();
+  // Lay every page out at its final size first, so the reading position can be restored before anything is drawn.
+  const pages = [];
   for (let n = 1; n <= current.numPages; n++) {
     const page = await current.getPage(n);
     if (id !== renderId) return;
@@ -68,19 +73,23 @@ async function render(id: number) {
     canvas.style.width = `${viewport.width}px`;
     canvas.style.height = `${viewport.height}px`;
     canvas.setAttribute("aria-label", `Page ${n} of ${current.numPages}`);
-    reader.append(canvas);
+    pages.push({ page, canvas, viewport });
+  }
+  reader.replaceChildren(...pages.map((p) => p.canvas));
+  reader.scrollTop = at * reader.scrollHeight;
+  for (const { page, canvas, viewport } of pages) {
     await page.render({ canvas, viewport, transform: dpr === 1 ? undefined : [dpr, 0, 0, dpr, 0, 0] }).promise;
+    if (id !== renderId) return;
   }
 }
 
 let resizeTimer = 0;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  // shortcut: re-render resets scroll to the top; keep the reading position when this gets annoying.
   resizeTimer = window.setTimeout(() => {
     if (!doc) return;
     const id = ++renderId;
-    render(id).catch((e) => id === renderId && reader.replaceChildren(message(`Couldn't render ${openFile}: ${e}`, "error")));
+    render(id, true).catch((e) => id === renderId && reader.replaceChildren(message(`Couldn't render ${openFile}: ${e}`, "error")));
   }, 200);
 });
 

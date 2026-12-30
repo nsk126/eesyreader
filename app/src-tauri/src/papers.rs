@@ -16,7 +16,7 @@ pub fn list_papers_in(dir: &Path, graph: &Path) -> Vec<Paper> {
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
         .filter(|f| is_safe_pdf_name(f))
         .map(|file| {
-            let title = titles.get(file.trim_end_matches(".pdf")).cloned().unwrap_or_else(|| file.clone());
+            let title = titles.get(&file[..file.len() - 4]).cloned().unwrap_or_else(|| file.clone()); // stem: ".pdf" in any case is 4 bytes
             Paper { file, title }
         })
         .collect();
@@ -38,9 +38,10 @@ fn graph_titles(graph: &Path) -> HashMap<String, String> {
         .collect()
 }
 
-/// A bare `*.pdf` file name: nothing that could reach outside the papers folder (`:` blocks Windows `C:x.pdf`).
+/// A bare `*.pdf` file name (any case): nothing that could reach outside the papers folder (`:` blocks Windows `C:x.pdf`).
 pub fn is_safe_pdf_name(name: &str) -> bool {
-    name.len() > 4 && name.ends_with(".pdf") && !name.contains(['/', '\\', ':']) && !name.contains("..")
+    let ext = name.len().checked_sub(4).and_then(|i| name.get(i..)); // None when too short or not on a char boundary
+    name.len() > 4 && ext.is_some_and(|e| e.eq_ignore_ascii_case(".pdf")) && !name.contains(['/', '\\', ':']) && !name.contains("..")
 }
 
 #[cfg(test)]
@@ -96,5 +97,17 @@ mod tests {
             assert!(!is_safe_pdf_name(bad), "{bad} should be rejected");
         }
         assert!(is_safe_pdf_name("2507.13097.pdf"));
+        assert!(is_safe_pdf_name("Scan.PDF"));
+        assert!(!is_safe_pdf_name("é.pd")); // 4 bytes from the end falls inside é: must not panic
+    }
+
+    #[test]
+    fn lists_uppercase_extension() {
+        let dir = library("uppercase");
+        fs::write(dir.join("papers").join("2511.07820.PDF"), b"x").unwrap();
+        fs::write(dir.join("graph.json"), r#"{"papers":{"k":{"title":"SONIC","arxiv":"2511.07820"}},"cites":[]}"#).unwrap();
+        let papers = list_papers_in(&dir.join("papers"), &dir.join("graph.json"));
+        let p = papers.iter().find(|p| p.file == "2511.07820.PDF").unwrap();
+        assert_eq!(p.title, "SONIC");
     }
 }
